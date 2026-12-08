@@ -28,7 +28,9 @@
 
 <table id="env"></table>
 
-<button id="scan">1. Buscar un aparato Bluetooth</button>
+<button id="scan">A. Buscar (todos + servicios)</button>
+<button id="scan2">B. Buscar (todos, sin servicios)</button>
+<button id="scan3">C. Buscar solo el BMS JBD</button>
 <button id="disconnect" class="sec" disabled>Desconectar</button>
 <button id="copy" class="sec">Copiar resultados</button>
 
@@ -73,22 +75,37 @@ async function checkEnv() {
     }
   }
   row('Navegador', navigator.userAgent);
-  if (!hasBt) $('scan').disabled = true;
+  if (!hasBt) ['scan','scan2','scan3'].forEach((id) => { $(id).disabled = true; });
 }
 
-// Servicios que queremos poder leer después de conectar.
+// Servicios que queremos poder leer después de conectar (UUID completos en minúsculas).
 const OPTIONAL_SERVICES = [
-  0xff00,                                   // BMS JBD (Xiaoxiang)
+  '0000ff00-0000-1000-8000-00805f9b34fb',   // BMS JBD (Xiaoxiang)
   'cba20d00-224d-11e6-9fb8-0002a5d5c51b',   // SwitchBot
   '01827c4f-0000-4681-89f7-7ad211bcfff2',   // nuestro puente (protocolo-ble.md)
-  'battery_service', 'device_information', 'generic_access',
+  '0000180f-0000-1000-8000-00805f9b34fb',   // batería estándar
+  '0000180a-0000-1000-8000-00805f9b34fb',   // información del dispositivo
 ];
 
-$('scan').addEventListener('click', async () => {
+function describeError(e) {
+  if (e === undefined) return 'undefined (sin detalle)';
+  if (e === null) return 'null';
+  if (typeof e === 'string') return 'texto: ' + e;
+  const parts = [];
+  if (e.name) parts.push('name=' + e.name);
+  if (e.message) parts.push('message=' + e.message);
+  if (e.code !== undefined) parts.push('code=' + e.code);
+  try { parts.push('json=' + JSON.stringify(e)); } catch {}
+  parts.push('String=' + String(e));
+  parts.push('tipo=' + Object.prototype.toString.call(e));
+  return parts.join(' | ');
+}
+
+async function connectAndList(options, label) {
   try {
-    log('Abriendo el selector de aparatos…');
-    device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: OPTIONAL_SERVICES });
-    log(`Elegido: "${device.name || '(sin nombre)'}"`);
+    log(`[${label}] Abriendo el selector…  opciones=${JSON.stringify(options)}`);
+    device = await navigator.bluetooth.requestDevice(options);
+    log(`[${label}] Elegido: "${device.name || '(sin nombre)'}"`);
     device.addEventListener('gattserverdisconnected', () => {
       log('Desconectado.');
       $('disconnect').disabled = true;
@@ -97,8 +114,13 @@ $('scan').addEventListener('click', async () => {
     const server = await device.gatt.connect();
     log('Conectado ✔');
     $('disconnect').disabled = false;
-    const services = await server.getPrimaryServices();
-    if (services.length === 0) log('No hay servicios permitidos visibles (normal si no es un aparato conocido).');
+    let services = [];
+    try {
+      services = await server.getPrimaryServices();
+    } catch (e) {
+      log('No se pudieron listar servicios: ' + describeError(e));
+    }
+    if (services.length === 0) log('Sin servicios visibles (normal si no están en la lista permitida).');
     for (const s of services) {
       log(`Servicio ${s.uuid}`);
       try {
@@ -108,14 +130,21 @@ $('scan').addEventListener('click', async () => {
           log(`  · característica ${c.uuid} [${p}]`);
         }
       } catch (e) {
-        log(`  (no se pudieron leer sus características: ${e.message})`);
+        log('  (sin características: ' + describeError(e) + ')');
       }
     }
-    log('Prueba completada: este navegador PUEDE usar Web Bluetooth desde esta página.');
+    log(`[${label}] Prueba completada: Web Bluetooth FUNCIONA desde esta página.`);
   } catch (e) {
-    log(`Error: ${e.name}: ${e.message}`);
+    log(`[${label}] Error: ` + describeError(e));
   }
-});
+}
+
+$('scan').addEventListener('click', () =>
+  connectAndList({ acceptAllDevices: true, optionalServices: OPTIONAL_SERVICES }, 'A: todos + servicios'));
+$('scan2').addEventListener('click', () =>
+  connectAndList({ acceptAllDevices: true }, 'B: todos, sin servicios'));
+$('scan3').addEventListener('click', () =>
+  connectAndList({ filters: [{ services: ['0000ff00-0000-1000-8000-00805f9b34fb'] }], optionalServices: OPTIONAL_SERVICES }, 'C: filtro BMS JBD'));
 
 $('disconnect').addEventListener('click', () => {
   if (device && device.gatt.connected) device.gatt.disconnect();
@@ -133,7 +162,7 @@ $('copy').addEventListener('click', async () => {
 });
 
 checkEnv();
-log('Página cargada.');
+log('Página cargada (versión 2).');
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('./sw.js')
     .then(() => log('Copia para uso sin conexión: registrada.'))
