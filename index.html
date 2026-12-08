@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prueba Web Bluetooth</title>
+<style>
+  :root { color-scheme: light dark; --ok: #1a7f37; --bad: #cf222e; --warn: #9a6700; --line: #8884; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 16px; font: 16px/1.4 -apple-system, system-ui, sans-serif; background: Canvas; color: CanvasText; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p.sub { margin: 0 0 16px; opacity: .7; font-size: 14px; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 16px; font-size: 14px; }
+  td { padding: 8px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td:first-child { width: 45%; opacity: .8; }
+  .ok { color: var(--ok); font-weight: 600; }
+  .bad { color: var(--bad); font-weight: 600; }
+  .warn { color: var(--warn); font-weight: 600; }
+  button { width: 100%; padding: 14px; margin: 0 0 10px; font-size: 17px; border-radius: 12px; border: 0; background: #0969da; color: #fff; }
+  button:disabled { opacity: .4; }
+  button.sec { background: #6e7781; }
+  pre { white-space: pre-wrap; word-break: break-word; font-size: 12px; background: #8881; padding: 10px; border-radius: 8px; min-height: 80px; }
+</style>
+</head>
+<body>
+<h1>Prueba Web Bluetooth</h1>
+<p class="sub">Comprueba si este navegador puede hablar con un aparato Bluetooth desde esta página.</p>
+
+<table id="env"></table>
+
+<button id="scan">1. Buscar un aparato Bluetooth</button>
+<button id="disconnect" class="sec" disabled>Desconectar</button>
+<button id="copy" class="sec">Copiar resultados</button>
+
+<pre id="log"></pre>
+
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const logEl = $('log');
+let device = null;
+
+function log(msg) {
+  const t = new Date().toLocaleTimeString();
+  logEl.textContent += `[${t}] ${msg}\n`;
+}
+
+function row(label, value, cls) {
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td></td><td class="${cls || ''}"></td>`;
+  tr.children[0].textContent = label;
+  tr.children[1].textContent = value;
+  $('env').appendChild(tr);
+}
+
+async function checkEnv() {
+  const hasBt = 'bluetooth' in navigator;
+  row('Web Bluetooth (navigator.bluetooth)', hasBt ? 'Sí' : 'No', hasBt ? 'ok' : 'bad');
+  row('Cómo se abrió la página', location.protocol === 'file:' ? 'Archivo local (file://)' : location.protocol + '//' + location.host,
+      location.protocol === 'https:' ? 'ok' : 'warn');
+  row('Contexto seguro', window.isSecureContext ? 'Sí' : 'No', window.isSecureContext ? 'ok' : 'bad');
+  row('Con internet', navigator.onLine ? 'Sí' : 'No');
+  row('Service workers (uso sin conexión)', 'serviceWorker' in navigator ? 'Disponibles' : 'No disponibles',
+      'serviceWorker' in navigator ? 'ok' : 'warn');
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  row('Abierta como app de pantalla de inicio', standalone ? 'Sí' : 'No');
+  if (hasBt && navigator.bluetooth.getAvailability) {
+    try {
+      const av = await navigator.bluetooth.getAvailability();
+      row('Bluetooth del teléfono disponible', av ? 'Sí' : 'No', av ? 'ok' : 'bad');
+    } catch (e) {
+      row('Bluetooth del teléfono disponible', 'Error: ' + e.message, 'warn');
+    }
+  }
+  row('Navegador', navigator.userAgent);
+  if (!hasBt) $('scan').disabled = true;
+}
+
+// Servicios que queremos poder leer después de conectar.
+const OPTIONAL_SERVICES = [
+  0xff00,                                   // BMS JBD (Xiaoxiang)
+  'cba20d00-224d-11e6-9fb8-0002a5d5c51b',   // SwitchBot
+  '01827c4f-0000-4681-89f7-7ad211bcfff2',   // nuestro puente (protocolo-ble.md)
+  'battery_service', 'device_information', 'generic_access',
+];
+
+$('scan').addEventListener('click', async () => {
+  try {
+    log('Abriendo el selector de aparatos…');
+    device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: OPTIONAL_SERVICES });
+    log(`Elegido: "${device.name || '(sin nombre)'}"`);
+    device.addEventListener('gattserverdisconnected', () => {
+      log('Desconectado.');
+      $('disconnect').disabled = true;
+    });
+    log('Conectando…');
+    const server = await device.gatt.connect();
+    log('Conectado ✔');
+    $('disconnect').disabled = false;
+    const services = await server.getPrimaryServices();
+    if (services.length === 0) log('No hay servicios permitidos visibles (normal si no es un aparato conocido).');
+    for (const s of services) {
+      log(`Servicio ${s.uuid}`);
+      try {
+        const chars = await s.getCharacteristics();
+        for (const c of chars) {
+          const p = Object.entries(c.properties).filter(([, v]) => v).map(([k]) => k).join(', ');
+          log(`  · característica ${c.uuid} [${p}]`);
+        }
+      } catch (e) {
+        log(`  (no se pudieron leer sus características: ${e.message})`);
+      }
+    }
+    log('Prueba completada: este navegador PUEDE usar Web Bluetooth desde esta página.');
+  } catch (e) {
+    log(`Error: ${e.name}: ${e.message}`);
+  }
+});
+
+$('disconnect').addEventListener('click', () => {
+  if (device && device.gatt.connected) device.gatt.disconnect();
+});
+
+$('copy').addEventListener('click', async () => {
+  const env = [...$('env').rows].map((r) => `${r.cells[0].textContent}: ${r.cells[1].textContent}`).join('\n');
+  const text = env + '\n\n' + logEl.textContent;
+  try {
+    await navigator.clipboard.writeText(text);
+    log('Resultados copiados al portapapeles.');
+  } catch {
+    log('No se pudo copiar automáticamente; selecciona el texto a mano.');
+  }
+});
+
+checkEnv();
+log('Página cargada.');
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('./sw.js')
+    .then(() => log('Copia para uso sin conexión: registrada.'))
+    .catch((e) => log('Copia para uso sin conexión: no disponible (' + e.message + ').'));
+}
+</script>
+</body>
+</html>
