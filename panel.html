@@ -90,6 +90,13 @@
       <button data-act="intervals">Guardar</button>
     </div>
   </div>
+  <div class="card">
+    <div class="row">
+      <strong>Enchufes SwitchBot cercanos</strong>
+      <button data-act="scanSlaves">Buscar enchufes (4 s)</button>
+    </div>
+    <div id="foundSlaves" class="muted" style="margin-top:6px">Pulsa «Buscar enchufes» para detectar Plug Mini de fábrica cercanos y enlazarlos con un toque.</div>
+  </div>
   <div id="slaves"></div>
 
   <section id="simBox" class="hidden">
@@ -270,6 +277,42 @@ function renderSlaves() {
   }));
 }
 
+// ── descubrimiento de esclavos ──
+let lastFound = null;
+function renderFound(m) {
+  lastFound = m;
+  const box = $('foundSlaves');
+  const devs = [...(m?.devices || [])].sort((a, b) => (b.rssi || -100) - (a.rssi || -100));
+  if (!devs.length) {
+    box.textContent = 'No se detectó ningún SwitchBot Plug Mini de fábrica todavía. Enchúfalo cerca y vuelve a pulsar «Buscar enchufes».';
+    return;
+  }
+  const used = new Set((last?.plugs || []).map((p) => p.id));
+  const freeSlot = [1, 2, 3, 4].find((id) => !used.has(id));
+  box.replaceChildren(...devs.map((d) => {
+    const info = `${d.mac} · ${d.rssi ? d.rssi + ' dBm · ' : ''}${d.on ? 'Encendido' : 'Apagado'}`;
+    if (d.plug > 0) {
+      return el('div', { className: 'row', style: 'margin-top:6px' },
+        el('span', { textContent: `${info} (ya en Esclavo ${d.plug})` }));
+    }
+    const nameIn = el('input', { value: freeSlot ? `Esclavo ${freeSlot}` : '', placeholder: 'Nombre', size: 11 });
+    const add = el('button', { textContent: freeSlot ? `Agregar (#${freeSlot})` : 'Sin ranuras', disabled: !freeSlot });
+    add.onclick = async () => {
+      const slot = [1, 2, 3, 4].find((id) => !(last?.plugs || []).some((p) => p.id === id));
+      if (!slot) return toast('Ya tienes los 4 esclavos ocupados');
+      const nm = nameIn.value.trim() || `Esclavo ${slot}`;
+      const problem = nameProblem(nm);
+      if (problem) return toast(problem);
+      if (await send(cmd.slave(slot, d.mac, nm), `Enchufe ${nm} enlazado`)) {
+        $('slaves').dataset.sig = '';
+        await refresh();
+        await send(cmd.found());
+      }
+    };
+    return el('div', { className: 'row', style: 'margin-top:6px' }, el('span', { textContent: info }), nameIn, add);
+  }));
+}
+
 // ── acciones ──
 const ACTIONS = {
   release15: () => send(cmd.release(15), 'Batería libre 15 min'),
@@ -277,6 +320,12 @@ const ACTIONS = {
   acOn: () => send(cmd.ac(true), 'Alterna: encender (puede tardar)'),
   acOff: () => send(cmd.ac(false), 'Alterna: apagar (puede tardar)'),
   wifi: () => send(cmd.wifi(10), 'Wi-Fi encendido 10 min'),
+  scanSlaves: async () => {
+    $('foundSlaves').textContent = 'Escaneando SwitchBot cercanos (4 s)…';
+    if (await send(cmd.scanSlaves(), 'Escaneando…')) {
+      setTimeout(() => { if (client) send(cmd.found()); }, 4500);
+    }
+  },
   intervals: async () => {
     if (await send(cmd.interval('jbd', Number($('jbdS').value))) && await send(cmd.interval('eco', Number($('ecoS').value))))
       toast('Intervalos guardados');
@@ -297,7 +346,7 @@ function connected(name) {
   $('app').classList.remove('hidden');
   for (const b of ['btnBle', 'btnSim']) $(b).classList.add('hidden');
   $('btnOff').classList.remove('hidden');
-  client = new PanelClient(transport, { onState: renderState, onRules: renderRules, onLog: log });
+  client = new PanelClient(transport, { onState: renderState, onRules: renderRules, onFound: renderFound, onLog: log });
   // El maestro empuja el estado cada 2 s mientras reciba algo en los últimos 30 s.
   keepalive = setInterval(refresh, 15000);
   refresh().then(() => send(cmd.getRules()));

@@ -46,6 +46,8 @@ export const cmd = {
   interval: (bat, s) => ({ cmd: 'interval', bat, s }),
   slave: (plug, mac, name) => ({ cmd: 'slave', plug, mac: normalizeMac(mac), name }),
   slaveRemove: (plug) => ({ cmd: 'slave', plug, mac: null }),
+  scanSlaves: () => ({ cmd: 'scan_slaves' }),
+  found: () => ({ cmd: 'found' }),
 };
 
 export function normalizeMac(s) {
@@ -104,13 +106,14 @@ export class LineAssembler {
 
 // Cliente independiente del transporte. `transport.write(Uint8Array)` envía un trozo.
 export class PanelClient {
-  constructor(transport, { onState, onRules, onLog, timeoutMs = ACK_TIMEOUT_MS, chunk = WRITE_CHUNK } = {}) {
+  constructor(transport, { onState, onRules, onFound, onLog, timeoutMs = ACK_TIMEOUT_MS, chunk = WRITE_CHUNK } = {}) {
     this.t = transport;
     this.chunk = chunk;
     this.nextId = 1;
     this.pending = new Map();
     this.onState = onState || (() => {});
     this.onRules = onRules || (() => {});
+    this.onFound = onFound || (() => {});
     this.onLog = onLog || (() => {});
     this.timeoutMs = timeoutMs;
     this.lines = new LineAssembler((l) => this.handleLine(l));
@@ -131,6 +134,7 @@ export class PanelClient {
     }
     if (m.t === 'state') this.onState(m);
     else if (m.t === 'rules') this.onRules(m);
+    else if (m.t === 'found') this.onFound(m);
     else if (m.t === 'ack') {
       const p = this.pending.get(m.id);
       if (!p) return;
