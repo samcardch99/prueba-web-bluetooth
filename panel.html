@@ -56,6 +56,7 @@
 </header>
 
 <main id="app" class="hidden">
+  <div id="sysInfo" class="muted" style="margin-top:8px"></div>
   <h2>Baterías</h2>
   <div id="bats"></div>
 
@@ -192,24 +193,45 @@ function plugCard(p) {
   const state = p.on == null ? el('span', { className: 'warn', textContent: 'desconocido' })
     : el('span', { className: p.on ? 'on' : 'off', textContent: p.on ? 'Encendido' : 'Apagado' });
   const info = [REASONS[p.why] ?? p.why];
-  if (p.w != null && p.on) info.push(`${Number(p.w).toFixed(0)} W`);
   if (!p.ok) info.push('sin noticias');
   if (p.overload) info.push('¡sobrecarga!');
   if (p.want != null && p.want !== p.on) info.push(`va a ${p.want ? 'encender' : 'apagar'}`);
+  if (p.age != null) info.push(age(p.age));
+  if (p.rssi != null) info.push(`${p.rssi} dBm`);
+  const metrics = [];
+  if (p.v != null) metrics.push(`${Number(p.v).toFixed(1)} V`);
+  if (p.ma != null) metrics.push(`${(p.ma / 1000).toFixed(2)} A`);
+  if (p.w != null) metrics.push(`${Number(p.w).toFixed(1)} W`);
   const onB = el('button', { textContent: 'Encender' });
   const offB = el('button', { textContent: 'Apagar' });
   onB.onclick = () => send(cmd.plug(p.id, true), `${p.name}: encender (manual)`);
   offB.onclick = () => send(cmd.plug(p.id, false), `${p.name}: apagar (manual)`);
+  const btns = [onB, offB];
+  if (p.id > 0) {
+    const readB = el('button', { textContent: 'Leer' });
+    readB.onclick = async () => {
+      if (await send(cmd.scanSlaves(), 'Leyendo esclavos (4 s)…')) {
+        setTimeout(() => { if (client) refresh(); }, 4500);
+      }
+    };
+    btns.push(readB);
+  }
   return el('div', { className: 'card row' },
     el('div', { className: 'grow' },
       el('div', {}, el('strong', { textContent: p.name || `Enchufe ${p.id}` }), ' ', state,
         p.man ? el('span', { className: 'chip', textContent: 'manual' }) : ''),
+      metrics.length ? el('div', { style: 'margin-top:4px;font-weight:600', textContent: metrics.join(' · ') }) : '',
       el('div', { className: 'muted' + (p.overload ? ' bad' : ''), textContent: info.join(' · ') })),
-    onB, offB);
+    ...btns);
 }
 
 function renderState(s) {
   last = s;
+  const sysParts = [];
+  if (s.sys?.t != null) sysParts.push(`Chip: ${Number(s.sys.t).toFixed(1)} °C`);
+  if (s.sys?.heap != null) sysParts.push(`RAM libre: ${Math.round(s.sys.heap / 1024)} KB`);
+  if (s.up != null) sysParts.push(`Activo: ${Math.floor(s.up / 60)} min`);
+  $('sysInfo').textContent = sysParts.join(' · ');
   $('bats').replaceChildren(batteryCard('jbd', s.jbd), batteryCard('eco', s.eco));
   $('plugs').replaceChildren(...s.plugs.map(plugCard));
   $('relText').textContent = s.rel > 0 ? `Libre durante ${Math.ceil(s.rel / 60)} min más` : 'El maestro lee las baterías con normalidad';
