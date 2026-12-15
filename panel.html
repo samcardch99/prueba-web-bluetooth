@@ -1,245 +1,837 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" class="dark">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Puente de baterías</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#09090b" id="metaTheme">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Delta2 Puente">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="./icon.svg">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<title>Delta 2 · Puente de Energía</title>
 <style>
   :root {
-    --bg: #f5f5f2; --card: #ffffff; --text: #1d1d1b; --muted: #6b6b66; --line: #e3e3dd;
-    --accent: #2f6fdb; --ok: #1a7f37; --bad: #c62828; --warn: #a76400; --chip: #eeeee9;
+    --bg: #09090b;
+    --bg-subtle: #0e0e12;
+    --card: #121216;
+    --card-2: #18181d;
+    --border: #27272a;
+    --border-strong: #3f3f46;
+    --fg: #fafafa;
+    --muted: #a1a1aa;
+    --dim: #71717a;
+    --primary: #fafafa;
+    --primary-fg: #09090b;
+    --accent: #3b82f6;
+    --emerald: #22c55e;
+    --emerald-bright: #4ade80;
+    --amber: #f59e0b;
+    --danger: #ef4444;
+    --orb-bg: #18181c;
+    --glass: rgba(18, 18, 22, 0.82);
+    --radius: 16px;
+    --radius-sm: 10px;
   }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #151514; --card: #1f1f1d; --text: #ececea; --muted: #9a9a94; --line: #33332f;
-            --accent: #6d9cf0; --ok: #4cc06b; --bad: #ef6b6b; --warn: #e0a640; --chip: #2a2a27; }
+  html.light {
+    --bg: #f4f4f5;
+    --bg-subtle: #ececef;
+    --card: #ffffff;
+    --card-2: #f4f4f5;
+    --border: #e4e4e7;
+    --border-strong: #d4d4d8;
+    --fg: #09090b;
+    --muted: #52525b;
+    --dim: #71717a;
+    --primary: #18181b;
+    --primary-fg: #fafafa;
+    --orb-bg: #e4e4e7;
+    --glass: rgba(255, 255, 255, 0.85);
   }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text);
-         font: 16px/1.4 -apple-system, system-ui, sans-serif; padding: 12px 16px 48px; }
-  header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
-  h1 { font-size: 20px; margin: 0; flex: 1; }
-  h2 { font-size: 15px; margin: 22px 0 8px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; }
-  .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg); color: var(--fg);
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif;
+    min-height: 100dvh;
+    overflow-x: hidden;
+  }
+  body {
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: calc(82px + env(safe-area-inset-bottom));
+  }
+  .wrap { max-width: 500px; margin: 0 auto; padding: 0 16px; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* ── Topbar ── */
+  .topbar {
+    position: sticky; top: 0; z-index: 30;
+    background: var(--glass);
+    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--border);
+  }
+  .topbar-inner {
+    max-width: 500px; margin: 0 auto;
+    display: flex; align-items: center; gap: 10px;
+    padding: 12px 16px;
+  }
+  .brand { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+  .brand-title { font-size: 16px; font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bt-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 12px; font-weight: 500; color: var(--muted);
+    background: var(--card-2); border: 1px solid var(--border);
+    padding: 4px 10px; border-radius: 999px;
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); flex-shrink: 0; }
+  .dot.ok { background: var(--emerald); box-shadow: 0 0 8px var(--emerald); }
+  .dot.warn { background: var(--amber); animation: pulse 1.2s infinite; }
+  .dot.blue { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+  @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.85); } }
+
+  /* ── Buttons (shadcn) ── */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    font: 600 13px/1 inherit; padding: 9px 14px; border-radius: var(--radius-sm);
+    border: 1px solid var(--border); background: var(--card-2); color: var(--fg);
+    cursor: pointer; transition: transform .1s, background .15s, border-color .15s, opacity .15s;
+    white-space: nowrap;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn:disabled { opacity: 0.45; pointer-events: none; }
+  .btn-primary { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); }
+  .btn-emerald { background: rgba(34, 197, 94, 0.14); color: var(--emerald-bright); border-color: rgba(34, 197, 94, 0.35); }
+  .btn-danger { background: rgba(239, 68, 68, 0.12); color: #f87171; border-color: rgba(239, 68, 68, 0.3); }
+  .btn-ghost { background: transparent; border-color: transparent; padding: 8px; color: var(--muted); }
+  .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+  .btn-icon { width: 34px; height: 34px; padding: 0; border-radius: 10px; }
+
+  /* ── Switch (iOS / shadcn) ── */
+  .sw {
+    position: relative; width: 50px; height: 28px; border-radius: 999px;
+    border: 1px solid var(--border-strong); background: var(--card-2);
+    cursor: pointer; transition: background .2s, border-color .2s; flex-shrink: 0;
+    padding: 0;
+  }
+  .sw::after {
+    content: ""; position: absolute; top: 2px; left: 2px;
+    width: 22px; height: 22px; border-radius: 50%;
+    background: #fff; box-shadow: 0 2px 5px rgba(0,0,0,0.35);
+    transition: transform .2s cubic-bezier(.34,1.56,.64,1);
+  }
+  .sw[aria-checked="true"] { background: var(--accent); border-color: var(--accent); }
+  .sw[aria-checked="true"]::after { transform: translateX(22px); }
+  .sw.emerald[aria-checked="true"] { background: var(--emerald); border-color: var(--emerald); }
+  .sw:disabled { opacity: 0.45; pointer-events: none; }
+
+  /* ── Cards ── */
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 14px 16px; margin-bottom: 12px;
+  }
+  .card-title {
+    font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em;
+    color: var(--muted); margin: 0 0 10px; display: flex; align-items: center; gap: 6px;
+  }
+  .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .between { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .grow { flex: 1; min-width: 0; }
-  .big { font-size: 30px; font-weight: 650; font-variant-numeric: tabular-nums; }
-  .muted { color: var(--muted); font-size: 14px; }
-  .kv { display: grid; grid-template-columns: max-content 1fr max-content 1fr; gap: 2px 12px; font-size: 14px; margin-top: 6px; }
-  @media (max-width: 420px) { .kv { grid-template-columns: max-content 1fr; } }
-  .kv span:nth-child(odd) { color: var(--muted); }
-  .chip { display: inline-block; padding: 2px 9px; border-radius: 99px; background: var(--chip); font-size: 13px; }
-  .on { color: var(--ok); font-weight: 600; } .off { color: var(--muted); font-weight: 600; }
-  .bad { color: var(--bad); } .warn { color: var(--warn); }
-  button { font: inherit; font-size: 15px; padding: 9px 14px; border-radius: 10px; border: 1px solid var(--line);
-           background: var(--card); color: var(--text); cursor: pointer; }
-  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-  button:disabled { opacity: .45; cursor: default; }
-  input, select { font: inherit; font-size: 15px; padding: 7px 8px; border-radius: 8px; border: 1px solid var(--line);
-                  background: var(--bg); color: var(--text); min-width: 0; }
-  input[type=number] { width: 72px; }
-  label { font-size: 14px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
-  #status { font-size: 14px; }
-  #toast { position: fixed; left: 16px; right: 16px; bottom: 16px; padding: 12px 14px; border-radius: 12px;
-           background: var(--text); color: var(--bg); font-size: 15px; display: none; }
-  pre { white-space: pre-wrap; word-break: break-word; font-size: 12px; max-height: 220px; overflow: auto; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .xs { font-size: 11px; color: var(--dim); }
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+    background: var(--card-2); border: 1px solid var(--border); color: var(--muted);
+  }
+  .badge.on { color: var(--emerald-bright); border-color: rgba(34,197,94,.35); background: rgba(34,197,94,.12); }
+  .badge.warn { color: #fbbf24; border-color: rgba(245,158,11,.35); background: rgba(245,158,11,.12); }
+  .badge.bad { color: #f87171; border-color: rgba(239,68,68,.35); background: rgba(239,68,68,.12); }
+
+  /* ── Inputs (shadcn) ── */
+  input, select {
+    font: 14px inherit; color: var(--fg); background: var(--bg-subtle);
+    border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px;
+    outline: none; transition: border-color .15s;
+  }
+  input:focus, select:focus { border-color: var(--accent); }
+  input[type="number"] { width: 72px; text-align: center; }
+
+  /* ── EcoFlow Energy Hero ── */
+  .hero {
+    padding: 14px 4px 8px;
+    position: relative;
+  }
+  .io-header {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+    margin-bottom: 10px; padding: 0 8px;
+  }
+  .io-box .io-lbl { font-size: 13px; font-weight: 600; margin-bottom: 2px; }
+  .io-box.in .io-lbl { color: var(--emerald-bright); }
+  .io-box.out .io-lbl { color: var(--amber); }
+  .io-box.out { text-align: right; }
+  .io-val { font-size: 32px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.05; }
+  .io-unit { font-size: 14px; font-weight: 500; color: var(--muted); margin-left: 3px; }
+
+  .flow-stage {
+    position: relative; width: 100%; max-width: 380px; margin: 0 auto;
+  }
+  .flow-nodes {
+    display: flex; justify-content: space-between; padding: 0 18px;
+  }
+  .fnode { display: flex; flex-direction: column; align-items: center; gap: 5px; width: 82px; }
+  .fnode-circle {
+    width: 48px; height: 48px; border-radius: 50%;
+    background: var(--card-2); border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--fg); transition: border-color .25s, box-shadow .25s;
+  }
+  .fnode-circle.active-in { border-color: rgba(74, 222, 128, 0.55); box-shadow: 0 0 18px rgba(34, 197, 94, 0.22); color: var(--emerald-bright); }
+  .fnode-circle.active-out { border-color: rgba(245, 158, 11, 0.55); box-shadow: 0 0 18px rgba(245, 158, 11, 0.22); color: var(--amber); }
+  .fnode-w { font-size: 12px; font-weight: 600; color: var(--muted); }
+
+  .flow-svg { display: block; width: 100%; height: 44px; overflow: visible; }
+  .wire { fill: none; stroke: var(--border); stroke-width: 2; stroke-linecap: round; }
+  .pulse-in {
+    fill: none; stroke: var(--emerald-bright); stroke-width: 3; stroke-linecap: round;
+    stroke-dasharray: 18 160; animation: flowMove 1.8s linear infinite;
+    filter: drop-shadow(0 0 4px var(--emerald));
+  }
+  .pulse-out {
+    fill: none; stroke: var(--amber); stroke-width: 3; stroke-linecap: round;
+    stroke-dasharray: 18 160; animation: flowMove 1.8s linear infinite;
+    filter: drop-shadow(0 0 4px var(--amber));
+  }
+  @keyframes flowMove { from { stroke-dashoffset: 178; } to { stroke-dashoffset: 0; } }
+
+  /* ── Liquid Orb ── */
+  .orb-wrap {
+    position: relative; width: 204px; height: 204px; margin: -4px auto;
+    border-radius: 50%;
+    background: var(--orb-bg);
+    border: 1px solid var(--border);
+    box-shadow: 0 0 48px rgba(34, 197, 94, 0.14), inset 0 0 24px rgba(0, 0, 0, 0.45);
+    overflow: hidden;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    transition: box-shadow .4s;
+  }
+  .orb-wrap.amber { box-shadow: 0 0 48px rgba(245, 158, 11, 0.18), inset 0 0 24px rgba(0, 0, 0, 0.45); }
+  .orb-wrap.red { box-shadow: 0 0 48px rgba(239, 68, 68, 0.22), inset 0 0 24px rgba(0, 0, 0, 0.45); }
+  .orb-svg {
+    position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+  }
+  .wave-g { transition: transform .7s cubic-bezier(.22,1,.36,1); }
+  .wave-1 { animation: waveSlide 4.2s linear infinite; }
+  .wave-2 { animation: waveSlide 6.8s linear infinite reverse; opacity: 0.45; }
+  @keyframes waveSlide { from { transform: translateX(0); } to { transform: translateX(-200px); } }
+
+  .orb-content {
+    position: relative; z-index: 2; text-align: center;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
+  }
+  .orb-pct { font-size: 52px; font-weight: 700; letter-spacing: -0.04em; line-height: 1; color: #fff; }
+  .orb-pct span { font-size: 24px; font-weight: 600; opacity: 0.9; margin-left: 2px; }
+  .orb-sub { font-size: 12px; color: rgba(255,255,255,0.85); margin-top: 8px; }
+  .orb-pill {
+    display: inline-block; margin-top: 5px;
+    padding: 3px 12px; border-radius: 999px;
+    background: rgba(0, 0, 0, 0.28); backdrop-filter: blur(6px);
+    color: #fff; font-size: 13px; font-weight: 600;
+  }
+
+  /* ── 3-col stat tiles ── */
+  .stats-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+  .stat-tile {
+    background: var(--bg-subtle); border: 1px solid var(--border);
+    border-radius: 12px; padding: 10px; text-align: center;
+  }
+  .stat-tile .sv { font-size: 17px; font-weight: 700; letter-spacing: -0.02em; }
+  .stat-tile .sk { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  /* ── Hysteresis visual bar ── */
+  .hyst-bar {
+    height: 6px; border-radius: 999px; background: var(--card-2);
+    overflow: hidden; display: flex; margin: 10px 0 4px; border: 1px solid var(--border);
+  }
+  .hyst-off { background: rgba(239, 68, 68, 0.7); }
+  .hyst-band { background: rgba(245, 158, 11, 0.5); }
+  .hyst-on { background: rgba(34, 197, 94, 0.75); }
+
+  /* ── Connect Hero (disconnected state) ── */
+  .welcome {
+    text-align: center; padding: 48px 18px 24px;
+  }
+  .welcome-orb {
+    width: 92px; height: 92px; border-radius: 26px; margin: 0 auto 18px;
+    background: linear-gradient(145deg, rgba(34,197,94,0.22), rgba(59,130,246,0.16));
+    border: 1px solid rgba(74,222,128,0.3);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--emerald-bright);
+    box-shadow: 0 12px 40px rgba(34,197,94,0.15);
+  }
+  .welcome h2 { margin: 0 0 8px; font-size: 22px; letter-spacing: -0.03em; }
+  .welcome p { margin: 0 auto 22px; max-width: 310px; color: var(--muted); font-size: 14px; }
+
+  /* ── Bottom Tab Bar ── */
+  .tabbar {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 30;
+    background: var(--glass);
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    border-top: 1px solid var(--border);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .tabbar-inner {
+    max-width: 500px; margin: 0 auto;
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    padding: 6px 8px;
+  }
+  .tab {
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    padding: 6px 4px; border: 0; background: transparent; color: var(--dim);
+    font: 600 11px/1 inherit; cursor: pointer; border-radius: 10px;
+    transition: color .15s, background .15s;
+  }
+  .tab.active { color: var(--fg); }
+  .tab.active svg { color: var(--emerald-bright); }
+
+  /* ── Toast ── */
+  .toast {
+    position: fixed; left: 50%; bottom: calc(86px + env(safe-area-inset-bottom));
+    transform: translateX(-50%) translateY(16px);
+    background: var(--fg); color: var(--bg);
+    padding: 10px 16px; border-radius: 999px; font-size: 13px; font-weight: 600;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+    opacity: 0; pointer-events: none; z-index: 50;
+    transition: opacity .2s, transform .2s;
+    max-width: 90vw; text-align: center;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  .view { display: none; padding-top: 12px; animation: fadeIn .18s ease; }
+  .view.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
   .hidden { display: none !important; }
-  details summary { cursor: pointer; color: var(--muted); font-size: 14px; }
+  .spin { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  pre.log {
+    margin: 8px 0 0; font: 11px/1.4 ui-monospace, SFMono-Regular, monospace;
+    color: var(--muted); white-space: pre-wrap; max-height: 220px; overflow: auto;
+    background: var(--bg-subtle); padding: 10px; border-radius: 10px; border: 1px solid var(--border);
+  }
 </style>
 </head>
 <body>
-<header>
-  <h1>Puente de baterías</h1>
-  <span id="status" class="muted">Desconectado</span>
-  <button id="btnBle" class="primary">Conectar</button>
-  <button id="btnSim" class="hidden">Simulación</button>
-  <button id="btnOff" class="hidden">Desconectar</button>
+
+<!-- Topbar -->
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--emerald-bright);flex-shrink:0"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+      <span class="brand-title">DELTA 2 · 6041</span>
+    </div>
+    <span class="bt-pill" id="btPill">
+      <span class="dot" id="btDot"></span>
+      <span id="status">Desconectado</span>
+    </span>
+    <button class="btn btn-icon btn-ghost" id="btnTheme" title="Cambiar tema" aria-label="Cambiar tema"></button>
+  </div>
 </header>
 
-<main id="app" class="hidden">
-  <div id="sysInfo" class="muted" style="margin-top:8px"></div>
-  <h2>Baterías</h2>
-  <div id="bats"></div>
-
-  <h2>Enchufes</h2>
-  <div id="plugs"></div>
-
-  <h2>Acciones</h2>
-  <div class="card">
-    <div class="row">
-      <div class="grow">Dejar la batería libre para la app del móvil<div class="muted" id="relText">—</div></div>
-      <button data-act="release15">15 min</button><button data-act="release0">Cancelar</button>
+<div class="wrap">
+  <!-- Welcome / Connect Screen -->
+  <section id="connectScreen" class="welcome">
+    <div class="welcome-orb">
+      <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
     </div>
-  </div>
-  <div class="card row">
-    <div class="grow">Salida de alterna del Delta 2 <span id="acText" class="muted"></span></div>
-    <button data-act="acOn">Encender</button><button data-act="acOff">Apagar</button>
-  </div>
-  <div class="card row">
-    <div class="grow">Wi-Fi del maestro (para actualizarlo)</div>
-    <button data-act="wifi">10 min</button>
-  </div>
-
-  <h2>Reglas</h2>
-  <p class="muted">Cada enchufe se apaga cuando la batería baja de «Apagar» y vuelve cuando sube de «Encender» (al menos 5 puntos más).</p>
-  <div id="rules"></div>
-
-  <h2>Ajustes</h2>
-  <div class="card">
-    <div class="row">
-      <label>Leer JBD cada <input id="jbdS" type="number" min="10" max="3600"> s</label>
-      <label>Delta 2 cada <input id="ecoS" type="number" min="10" max="3600"> s</label>
-      <button data-act="intervals">Guardar</button>
+    <h2>Puente de Energía Local</h2>
+    <p>Conecta por Bluetooth cifrado con tu enchufe maestro para monitorear la Delta 2 y controlar tus cargas sin internet ni nube.</p>
+    <div class="row" style="justify-content:center;gap:10px">
+      <button id="btnBle" class="btn btn-primary" style="padding:12px 22px;font-size:15px">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 7 10 10-5 5V2l5 5L7 17"/></svg>
+        Conectar Bluetooth
+      </button>
+      <button id="btnSim" class="btn hidden" style="padding:12px 16px">Simulación</button>
     </div>
-  </div>
-  <div class="card">
-    <div class="row">
-      <strong>Enchufes SwitchBot cercanos</strong>
-      <button data-act="scanSlaves">Buscar enchufes (4 s)</button>
-    </div>
-    <div id="foundSlaves" class="muted" style="margin-top:6px">Pulsa «Buscar enchufes» para detectar Plug Mini de fábrica cercanos y enlazarlos con un toque.</div>
-  </div>
-  <div id="slaves"></div>
-
-  <section id="simBox" class="hidden">
-    <h2>Simulador</h2>
-    <div class="card">
-      <div class="row"><label>Batería JBD <input id="simJbd" type="range" min="0" max="100" value="60"></label><span id="simJbdV">60 %</span></div>
-      <div class="row"><label>Delta 2 <input id="simEco" type="range" min="0" max="100" value="70"></label><span id="simEcoV">70 %</span></div>
-      <div class="row">
-        <label><input id="simPhoneJbd" type="checkbox"> App del móvil en la JBD</label>
-        <label><input id="simPhoneEco" type="checkbox"> App en el Delta 2</label>
-      </div>
-      <div class="row"><label>Fallos de conexión <input id="simFail" type="range" min="0" max="80" value="2"></label><span id="simFailV">2 %</span></div>
-      <p class="muted" id="simSpeed"></p>
+    <div id="installWelcome" class="hidden" style="margin-top:16px">
+      <button class="btn btn-sm" data-act="installPwa">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Instalar App offline
+      </button>
     </div>
   </section>
 
-  <details><summary>Registro</summary><pre id="log"></pre></details>
-</main>
+  <!-- Main SPA Views -->
+  <main id="app" class="hidden">
 
-<div id="toast"></div>
+    <!-- TAB 1: ENERGÍA -->
+    <section id="view-energy" class="view active">
+      <div class="hero">
+        <div class="io-header">
+          <div class="io-box in">
+            <div class="io-lbl">Entrada</div>
+            <div class="io-val num"><span id="ecoIn">0</span><span class="io-unit">W</span></div>
+          </div>
+          <div class="io-box out">
+            <div class="io-lbl">Salida</div>
+            <div class="io-val num"><span id="ecoOut">0</span><span class="io-unit">W</span></div>
+          </div>
+        </div>
+
+        <div class="flow-stage">
+          <!-- Top source nodes -->
+          <div class="flow-nodes">
+            <div class="fnode">
+              <div class="fnode-circle" id="nodeGrid">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 8v4"/><path d="M15 8v4"/><path d="M12 15v2"/></svg>
+              </div>
+              <span class="fnode-w num" id="nodeGridW">0 W</span>
+            </div>
+            <div class="fnode">
+              <div class="fnode-circle" id="nodeSolar">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M3 10h18"/><path d="M9 4v12"/><path d="M15 4v12"/><path d="M8 20h8"/><path d="M12 16v4"/></svg>
+              </div>
+              <span class="fnode-w num" id="nodeSolarW">0 W</span>
+            </div>
+          </div>
+
+          <!-- Top wires -->
+          <svg class="flow-svg" viewBox="0 0 360 44" preserveAspectRatio="none">
+            <path class="wire" d="M58,0 L58,18 Q58,28 70,28 L170,28 Q180,28 180,38 L180,44"/>
+            <path class="wire" d="M302,0 L302,18 Q302,28 290,28 L190,28 Q180,28 180,38 L180,44"/>
+            <path id="wireIn" class="pulse-in hidden" d="M302,0 L302,18 Q302,28 290,28 L190,28 Q180,28 180,38 L180,44"/>
+          </svg>
+
+          <!-- Liquid Battery Orb -->
+          <div class="orb-wrap" id="orbWrap">
+            <svg class="orb-svg" viewBox="0 0 200 200">
+              <defs>
+                <linearGradient id="orbGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop id="gradTop" offset="0%" stop-color="#4ade80"/>
+                  <stop id="gradBot" offset="100%" stop-color="#15803d"/>
+                </linearGradient>
+              </defs>
+              <g id="waveGroup" class="wave-g" transform="translate(0, 100)">
+                <path class="wave-2" fill="url(#orbGrad)" d="M0,12 Q50,0 100,12 T200,12 T300,12 T400,12 L400,240 L0,240 Z"/>
+                <path class="wave-1" fill="url(#orbGrad)" d="M0,10 Q50,22 100,10 T200,10 T300,10 T400,10 L400,240 L0,240 Z"/>
+              </g>
+            </svg>
+            <div class="orb-content">
+              <div class="orb-pct num"><span id="orbPct" style="font-size:inherit;margin:0">—</span><span>%</span></div>
+              <div class="orb-sub" id="orbSub">Tiempo restante</div>
+              <div class="orb-pill num" id="orbPill">Leyendo…</div>
+            </div>
+          </div>
+
+          <!-- Bottom wires -->
+          <svg class="flow-svg" viewBox="0 0 360 44" preserveAspectRatio="none">
+            <path class="wire" d="M180,0 L180,6 Q180,16 170,16 L70,16 Q58,16 58,26 L58,44"/>
+            <path class="wire" d="M180,0 L180,6 Q180,16 190,16 L290,16 Q302,16 302,26 L302,44"/>
+            <path id="wireOut" class="pulse-out hidden" d="M180,0 L180,6 Q180,16 170,16 L70,16 Q58,16 58,26 L58,44"/>
+          </svg>
+
+          <!-- Bottom output nodes -->
+          <div class="flow-nodes">
+            <div class="fnode">
+              <div class="fnode-circle" id="nodeAc"><strong style="font-size:13px">CA</strong></div>
+              <span class="fnode-w num" id="nodeAcW">0 W</span>
+            </div>
+            <div class="fnode">
+              <div class="fnode-circle" id="nodeDc"><strong style="font-size:13px">CC</strong></div>
+              <span class="fnode-w" id="nodeDcState">Apagada</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick CA Card (like EcoFlow bottom card) -->
+      <div class="card between" style="margin-top:12px">
+        <div>
+          <div style="font-weight:600;display:flex;align-items:center;gap:8px">
+            Salida CA (Delta 2)
+            <span class="badge" id="acBadge">—</span>
+          </div>
+          <div class="muted" id="ecoMeta">Esperando lectura…</div>
+        </div>
+        <div class="row">
+          <button class="btn btn-sm" data-act="readEco" title="Leer Delta 2 ahora">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+          </button>
+          <button class="sw" id="swAc" role="switch" aria-checked="false" aria-label="Salida CA"></button>
+        </div>
+      </div>
+
+      <!-- Master Line Monitor Card -->
+      <div class="card">
+        <div class="between">
+          <div class="card-title" style="margin:0">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg>
+            Línea eléctrica · Maestro
+          </div>
+          <button class="sw emerald" id="swMasterQuick" role="switch" aria-checked="false" aria-label="Relé maestro"></button>
+        </div>
+        <div class="stats-3 num">
+          <div class="stat-tile"><div class="sv" id="mVolt">—</div><div class="sk">Voltaje</div></div>
+          <div class="stat-tile"><div class="sv" id="mAmp">—</div><div class="sk">Corriente</div></div>
+          <div class="stat-tile"><div class="sv" id="mWatt">—</div><div class="sk">Potencia</div></div>
+        </div>
+      </div>
+
+      <!-- Optional JBD Battery Card (shown only if enabled/valid) -->
+      <div id="jbdCard" class="card hidden"></div>
+
+      <!-- System health strip -->
+      <div class="card between" style="padding:10px 14px">
+        <div class="row xs num" id="sysStrip" style="gap:12px">
+          <span>Chip: —</span><span>RAM: —</span><span>Activo: —</span>
+        </div>
+        <span class="badge" id="ecoLimits">—</span>
+      </div>
+    </section>
+
+    <!-- TAB 2: ENCHUFES -->
+    <section id="view-plugs" class="view">
+      <div id="plugs"></div>
+
+      <div class="card">
+        <div class="between" style="margin-bottom:8px">
+          <div>
+            <div style="font-weight:600;display:flex;align-items:center;gap:6px">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--accent)"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/></svg>
+              Descubrir SwitchBot cercanos
+            </div>
+            <div class="xs">Enchufes Plug Mini de fábrica (sin flashear)</div>
+          </div>
+          <button class="btn btn-sm btn-emerald" id="btnScanSlaves" data-act="scanSlaves">Buscar (4 s)</button>
+        </div>
+        <div id="foundSlaves" class="muted">Pulsa «Buscar» para detectar Plug Mini cercanos y enlazarlos con un toque.</div>
+      </div>
+
+      <details class="card" style="padding:12px 16px">
+        <summary style="cursor:pointer;font-weight:600;font-size:13px;color:var(--muted)">Gestión manual de ranuras (1–4)</summary>
+        <div id="slaves" style="margin-top:10px"></div>
+      </details>
+    </section>
+
+    <!-- TAB 3: REGLAS -->
+    <section id="view-rules" class="view">
+      <div id="rules"></div>
+      <div class="card">
+        <div class="card-title">Frecuencia de lectura</div>
+        <div class="row" style="gap:12px">
+          <label class="muted">Delta 2 cada <input id="ecoS" type="number" min="10" max="3600"> s</label>
+          <label class="muted">JBD cada <input id="jbdS" type="number" min="10" max="3600"> s</label>
+          <button class="btn btn-sm btn-primary" data-act="intervals">Guardar</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: AJUSTES -->
+    <section id="view-settings" class="view">
+      <div class="card between">
+        <div class="grow">
+          <div style="font-weight:600">Liberar baterías</div>
+          <div class="muted" id="relText">El maestro lee las baterías con normalidad</div>
+        </div>
+        <div class="row">
+          <button class="btn btn-sm" data-act="release15">15 min</button>
+          <button class="btn btn-sm btn-ghost" data-act="release0">Cancelar</button>
+        </div>
+      </div>
+
+      <div class="card between">
+        <div class="grow">
+          <div style="font-weight:600">Wi-Fi de mantenimiento</div>
+          <div class="muted">Enciende el Wi-Fi 10 min para OTA o web local</div>
+        </div>
+        <button class="btn btn-sm" data-act="wifi">Encender</button>
+      </div>
+
+      <div class="card between">
+        <div class="grow">
+          <div style="font-weight:600">Instalar como App (PWA)</div>
+          <div class="muted" id="pwaHint">Funciona 100 % sin internet en Android y iOS</div>
+        </div>
+        <button class="btn btn-sm btn-primary hidden" id="btnInstallPwa" data-act="installPwa">Instalar</button>
+      </div>
+
+      <div class="card between">
+        <div class="grow">
+          <div style="font-weight:600">Sesión Bluetooth</div>
+          <div class="muted">Desconectar manualmente del maestro</div>
+        </div>
+        <button class="btn btn-sm btn-danger" id="btnOff">Desconectar</button>
+      </div>
+
+      <section id="simBox" class="card hidden">
+        <div class="card-title">Simulador local</div>
+        <div class="row"><label class="muted">JBD <input id="simJbd" type="range" min="0" max="100" value="60"></label><span id="simJbdV" class="num">60 %</span></div>
+        <div class="row" style="margin-top:6px"><label class="muted">Delta 2 <input id="simEco" type="range" min="0" max="100" value="85"></label><span id="simEcoV" class="num">85 %</span></div>
+      </section>
+
+      <details class="card" style="padding:12px 16px">
+        <summary style="cursor:pointer;font-weight:600;font-size:13px;color:var(--muted)">Registro técnico</summary>
+        <pre id="log" class="log"></pre>
+      </details>
+    </section>
+
+  </main>
+</div>
+
+<!-- Bottom Navigation Bar -->
+<nav class="tabbar hidden" id="tabbar">
+  <div class="tabbar-inner">
+    <button class="tab active" data-tab="energy">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+      Energía
+    </button>
+    <button class="tab" data-tab="plugs">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg>
+      Enchufes
+    </button>
+    <button class="tab" data-tab="rules">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="21" y1="4" x2="14" y2="4"/><line x1="10" y1="4" x2="3" y2="4"/><line x1="21" y1="12" x2="12" y2="12"/><line x1="8" y1="12" x2="3" y2="12"/><line x1="21" y1="20" x2="16" y2="20"/><line x1="12" y1="20" x2="3" y2="20"/><circle cx="12" cy="4" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="14" cy="20" r="2"/></svg>
+      Reglas
+    </button>
+    <button class="tab" data-tab="settings">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      Ajustes
+    </button>
+  </div>
+</nav>
+
+<div id="toast" class="toast"></div>
 
 <script type="module">
-import { SERVICE, CHAR_STATE, CHAR_CMD, PanelClient, cmd, REASONS, ruleProblem, nameProblem, normalizeMac }
-  from './panel-proto.js';
+import { SERVICE, CHAR_STATE, CHAR_CMD, REASONS, PanelClient, cmd, normalizeMac, nameProblem, ruleProblem } from './panel-proto.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
-  const e = Object.assign(document.createElement(tag), props);
-  for (const k of kids) e.append(k);
-  return e;
+  const n = Object.assign(document.createElement(tag), props);
+  for (const k of kids) if (k != null && k !== '') n.append(k);
+  return n;
 };
-const NAMES = { jbd: 'Batería JBD', eco: 'Delta 2' };
-const SRC = { jbd: 'JBD', eco: 'Delta 2', lowest: 'La más baja' };
+const age = (s) => s == null ? 'sin lecturas' : s < 60 ? `hace ${s} s` : `hace ${Math.floor(s / 60)} min`;
+const SRC = { jbd: 'MUST (JBD)', eco: 'Delta 2', min: 'La más baja' };
 
-let client = null, transport = null, keepalive = null, last = null, rulesMsg = null, rulesDirty = false;
-
-function log(m) {
-  const t = new Date().toLocaleTimeString();
-  $('log').textContent = `[${t}] ${m}\n` + $('log').textContent.slice(0, 8000);
+let toastT;
+function toast(msg) {
+  $('toast').textContent = msg;
+  $('toast').classList.add('show');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => $('toast').classList.remove('show'), 2600);
 }
-let toastTimer;
-function toast(m) {
-  $('toast').textContent = m;
-  $('toast').style.display = 'block';
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => ($('toast').style.display = 'none'), 3500);
+function log(s) {
+  const t = new Date().toLocaleTimeString('es', { hour12: false });
+  $('log').textContent = `${t}  ${s}\n` + $('log').textContent.slice(0, 4000);
 }
 
-async function send(order, okText) {
-  if (!client) return toast('Sin conexión');
+// ── Theme (shadcn dark OLED / light) ──
+const ICON_SUN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
+const ICON_MOON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
+function applyTheme(mode) {
+  const light = mode === 'light';
+  document.documentElement.classList.toggle('light', light);
+  document.documentElement.classList.toggle('dark', !light);
+  $('metaTheme').content = light ? '#f4f4f5' : '#09090b';
+  $('btnTheme').innerHTML = light ? ICON_MOON : ICON_SUN;
+  try { localStorage.setItem('puente-theme', mode); } catch {}
+}
+applyTheme((() => { try { return localStorage.getItem('puente-theme') || 'dark'; } catch { return 'dark'; } })());
+$('btnTheme').onclick = () => applyTheme(document.documentElement.classList.contains('light') ? 'dark' : 'light');
+
+// ── PWA Service Worker + Android Install Prompt ──
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  $('btnInstallPwa').classList.remove('hidden');
+  $('installWelcome').classList.remove('hidden');
+});
+window.addEventListener('appinstalled', () => {
+  deferredPrompt = null;
+  $('btnInstallPwa').classList.add('hidden');
+  $('installWelcome').classList.add('hidden');
+  $('pwaHint').textContent = 'App instalada en tu dispositivo';
+  toast('App instalada');
+});
+
+// ── SPA Navigation ──
+function switchTab(name) {
+  document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${name}`));
+  document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
+}
+document.querySelectorAll('.tab').forEach((t) => { t.onclick = () => switchTab(t.dataset.tab); });
+
+// ── Protocol state ──
+let client = null, transport = null, last = null, rulesMsg = null, rulesDirty = false, keepalive = null;
+
+async function send(order, okMsg) {
+  if (!client) return false;
   try {
     await client.send(order);
-    if (okText) toast(okText);
+    if (okMsg) toast(okMsg);
     return true;
   } catch (e) {
-    log(`${order.cmd}: ${e.code || ''} ${e.message}`);
-    toast(e.message);
+    toast(e.message || 'Error');
+    log(`error: ${e.message}`);
     return false;
   }
 }
 
-// ── pintar el estado ──
-const age = (s) => (s == null ? 'sin lectura' : s < 90 ? `hace ${s} s` : `hace ${Math.round(s / 60)} min`);
-const fmt = (v, unit, d = 0) => (v == null ? '—' : `${Number(v).toFixed(d)} ${unit}`);
-
-function batteryCard(key, b) {
-  const head = el('div', { className: 'row' },
-    el('div', { className: 'grow' },
-      el('div', { textContent: NAMES[key] }),
-      el('div', { className: 'muted ' + (b.ok ? '' : 'warn'),
-        textContent: !b.on ? 'desactivada' : `${age(b.age)}${b.ok ? '' : ' · datos viejos'}${b.fails ? ` · ${b.fails} fallos` : ''}` })),
-    el('div', { className: 'big', textContent: b.soc == null ? '—' : `${Math.round(b.soc)} %` }),
-    Object.assign(el('button', { textContent: 'Leer ahora' }), { onclick: () => send(cmd.read(key), 'Leyendo…') }));
-  const kv = el('div', { className: 'kv' });
-  const add = (k, v) => kv.append(el('span', { textContent: k }), el('span', { textContent: v }));
-  if (key === 'jbd' && b.soc != null) {
-    add('Tensión', fmt(b.v, 'V', 1)); add('Corriente', fmt(b.a, 'A', 1)); add('Potencia', fmt(b.w, 'W'));
-    if (b.temp != null) add('Temperatura', fmt(b.temp, '°C', 1));
-    if (b.cmin != null) add('Celdas', `${(b.cmin / 1000).toFixed(3)}–${(b.cmax / 1000).toFixed(3)} V`);
-    add('Carga / descarga', `${b.chg ? 'sí' : 'NO'} / ${b.dsg ? 'sí' : 'NO'}`);
-    if (b.prot) add('Protección', `0x${b.prot.toString(16)}`);
-  }
-  if (key === 'eco' && b.soc != null) {
-    add('Entrada', fmt(b.in, 'W')); add('Salida', fmt(b.out, 'W'));
-    add('Alterna', b.ac ? 'encendida' : 'apagada'); add('USB / 12 V', `${b.usb ? 'sí' : 'no'} / ${b.dc ? 'sí' : 'no'}`);
-    add('Límites', `${b.dsgLim}–${b.chgLim} %`);
-    if (b.rem) add('Autonomía', `${Math.floor(b.rem / 60)} h ${b.rem % 60} min`);
-  }
-  return el('div', { className: 'card' }, head, kv);
+function setStatus(text, dotState) {
+  $('status').textContent = text;
+  const d = $('btDot');
+  d.className = 'dot' + (dotState ? ' ' + dotState : '');
 }
 
-function plugCard(p) {
-  const state = p.on == null ? el('span', { className: 'warn', textContent: 'desconocido' })
-    : el('span', { className: p.on ? 'on' : 'off', textContent: p.on ? 'Encendido' : 'Apagado' });
-  const info = [REASONS[p.why] ?? p.why];
-  if (!p.ok) info.push('sin noticias');
-  if (p.overload) info.push('¡sobrecarga!');
-  if (p.want != null && p.want !== p.on) info.push(`va a ${p.want ? 'encender' : 'apagar'}`);
-  if (p.age != null) info.push(age(p.age));
-  if (p.rssi != null) info.push(`${p.rssi} dBm`);
-  const metrics = [];
-  if (p.v != null) metrics.push(`${Number(p.v).toFixed(1)} V`);
-  if (p.ma != null) metrics.push(`${(p.ma / 1000).toFixed(2)} A`);
-  if (p.w != null) metrics.push(`${Number(p.w).toFixed(1)} W`);
-  const onB = el('button', { textContent: 'Encender' });
-  const offB = el('button', { textContent: 'Apagar' });
-  onB.onclick = () => send(cmd.plug(p.id, true), `${p.name}: encender (manual)`);
-  offB.onclick = () => send(cmd.plug(p.id, false), `${p.name}: apagar (manual)`);
-  const btns = [onB, offB];
-  if (p.id > 0) {
-    const readB = el('button', { textContent: 'Leer' });
-    readB.onclick = async () => {
-      if (await send(cmd.scanSlaves(), 'Leyendo esclavos (4 s)…')) {
-        setTimeout(() => { if (client) refresh(); }, 4500);
-      }
-    };
-    btns.push(readB);
+// ── Render Energy Hero + Views ──
+function updateOrb(soc, eco) {
+  const wrap = $('orbWrap');
+  const pct = soc == null ? null : Math.max(0, Math.min(100, Math.round(soc)));
+  $('orbPct').textContent = pct == null ? '—' : String(pct);
+  // Y translation: 0% -> 195, 100% -> -10
+  const y = pct == null ? 150 : 190 - (pct * 1.98);
+  $('waveGroup').setAttribute('transform', `translate(0, ${y.toFixed(1)})`);
+
+  // Dynamic color
+  wrap.classList.remove('amber', 'red');
+  if (pct != null && pct < 20) {
+    wrap.classList.add('red');
+    $('gradTop').setAttribute('stop-color', '#f87171');
+    $('gradBot').setAttribute('stop-color', '#b91c1c');
+  } else if (pct != null && pct < 40) {
+    wrap.classList.add('amber');
+    $('gradTop').setAttribute('stop-color', '#fbbf24');
+    $('gradBot').setAttribute('stop-color', '#b45309');
+  } else {
+    $('gradTop').setAttribute('stop-color', '#4ade80');
+    $('gradBot').setAttribute('stop-color', '#15803d');
   }
-  return el('div', { className: 'card row' },
-    el('div', { className: 'grow' },
-      el('div', {}, el('strong', { textContent: p.name || `Enchufe ${p.id}` }), ' ', state,
-        p.man ? el('span', { className: 'chip', textContent: 'manual' }) : ''),
-      metrics.length ? el('div', { style: 'margin-top:4px;font-weight:600', textContent: metrics.join(' · ') }) : '',
-      el('div', { className: 'muted' + (p.overload ? ' bad' : ''), textContent: info.join(' · ') })),
-    ...btns);
+
+  if (eco.rem) {
+    $('orbSub').textContent = (eco.in || 0) > (eco.out || 0) ? 'Tiempo de carga' : 'Tiempo restante';
+    $('orbPill').textContent = `${Math.floor(eco.rem / 60)}h ${eco.rem % 60}m`;
+  } else {
+    $('orbSub').textContent = eco.ok ? 'En línea' : 'Sin lecturas recientes';
+    $('orbPill').textContent = age(eco.age);
+  }
 }
 
 function renderState(s) {
   last = s;
-  const sysParts = [];
-  if (s.sys?.t != null) sysParts.push(`Chip: ${Number(s.sys.t).toFixed(1)} °C`);
-  if (s.sys?.heap != null) sysParts.push(`RAM libre: ${Math.round(s.sys.heap / 1024)} KB`);
-  if (s.up != null) sysParts.push(`Activo: ${Math.floor(s.up / 60)} min`);
-  $('sysInfo').textContent = sysParts.join(' · ');
-  $('bats').replaceChildren(batteryCard('jbd', s.jbd), batteryCard('eco', s.eco));
-  $('plugs').replaceChildren(...s.plugs.map(plugCard));
+  const eco = s.eco || {};
+  const inW = Math.round(eco.in || 0);
+  const outW = Math.round(eco.out || 0);
+  $('ecoIn').textContent = inW;
+  $('ecoOut').textContent = outW;
+  $('nodeSolarW').textContent = `${inW} W`;
+  $('nodeAcW').textContent = `${outW} W`;
+  $('nodeSolar').classList.toggle('active-in', inW > 0);
+  $('wireIn').classList.toggle('hidden', inW <= 0);
+  $('nodeAc').classList.toggle('active-out', outW > 0 || !!eco.ac);
+  $('wireOut').classList.toggle('hidden', outW <= 0);
+  $('nodeDc').classList.toggle('active-out', !!(eco.usb || eco.dc));
+  $('nodeDcState').textContent = (eco.usb || eco.dc) ? 'Activa' : 'Apagada';
+
+  updateOrb(eco.soc, eco);
+
+  // CA switch & metadata
+  const swAc = $('swAc');
+  swAc.setAttribute('aria-checked', eco.ac ? 'true' : 'false');
+  swAc.disabled = eco.ac == null;
+  const acB = $('acBadge');
+  acB.textContent = eco.ac == null ? '—' : (eco.acPending ? 'Pendiente…' : (eco.ac ? 'Encendida' : 'Apagada'));
+  acB.className = 'badge' + (eco.ac ? ' on' : '');
+  $('ecoMeta').textContent = `${age(eco.age)}${eco.fails ? ` · ${eco.fails} fallos` : ''}`;
+  $('ecoLimits').textContent = eco.dsgLim != null ? `Límites ${eco.dsgLim}–${eco.chgLim} %` : 'Solo BLE local';
+
+  // Master plug telemetry
+  const master = (s.plugs || []).find((p) => p.id === 0);
+  if (master) {
+    $('mVolt').textContent = master.v != null ? `${Number(master.v).toFixed(1)} V` : '—';
+    $('mAmp').textContent = master.ma != null ? `${(master.ma / 1000).toFixed(2)} A` : '—';
+    $('mWatt').textContent = master.w != null ? `${Number(master.w).toFixed(1)} W` : '—';
+    $('nodeGridW').textContent = master.w != null ? `${Number(master.w).toFixed(0)} W` : '0 W';
+    $('nodeGrid').classList.toggle('active-in', !!master.on);
+    $('swMasterQuick').setAttribute('aria-checked', master.on ? 'true' : 'false');
+  }
+
+  // Optional JBD card
+  const jbd = s.jbd || {};
+  if (jbd.on && jbd.soc != null) {
+    $('jbdCard').classList.remove('hidden');
+    $('jbdCard').innerHTML = `<div class="between"><div><strong>Batería MUST (JBD)</strong><div class="muted">${age(jbd.age)}</div></div><strong class="num" style="font-size:22px;color:var(--emerald-bright)">${Math.round(jbd.soc)} %</strong></div><div class="stats-3 num"><div class="stat-tile"><div class="sv">${Number(jbd.v).toFixed(1)} V</div><div class="sk">Tensión</div></div><div class="stat-tile"><div class="sv">${Number(jbd.a).toFixed(1)} A</div><div class="sk">Corriente</div></div><div class="stat-tile"><div class="sv">${Math.round(jbd.w)} W</div><div class="sk">Potencia</div></div></div>`;
+  } else {
+    $('jbdCard').classList.add('hidden');
+  }
+
+  // System strip
+  const sys = s.sys || {};
+  $('sysStrip').innerHTML = `<span>Chip: <strong>${sys.t != null ? Number(sys.t).toFixed(1) + ' °C' : '—'}</strong></span><span>RAM: <strong>${sys.heap != null ? Math.round(sys.heap / 1024) + ' KB' : '—'}</strong></span><span>Activo: <strong>${s.up != null ? Math.floor(s.up / 60) + ' min' : '—'}</strong></span>`;
+
+  // Plugs & settings
+  $('plugs').replaceChildren(...(s.plugs || []).map(plugCard));
   $('relText').textContent = s.rel > 0 ? `Libre durante ${Math.ceil(s.rel / 60)} min más` : 'El maestro lee las baterías con normalidad';
-  $('acText').textContent = s.eco.ac == null ? '' : `(ahora ${s.eco.ac ? 'encendida' : 'apagada'}${s.eco.acPending ? ', pendiente' : ''})`;
   if (!rulesDirty) renderSlaves();
 }
 
-// ── reglas ──
+function plugCard(p) {
+  const sw = el('button', { className: 'sw emerald', role: 'switch', ariaLabel: p.name || `Enchufe ${p.id}` });
+  sw.setAttribute('aria-checked', p.on ? 'true' : 'false');
+  sw.onclick = () => send(cmd.plug(p.id, !p.on), `${p.name}: ${!p.on ? 'encender' : 'apagar'} (manual)`);
+
+  const statusBadge = p.on == null
+    ? el('span', { className: 'badge warn', textContent: 'Desconocido' })
+    : el('span', { className: 'badge' + (p.on ? ' on' : ''), textContent: p.on ? 'Encendido' : 'Apagado' });
+
+  const meta = [REASONS[p.why] ?? p.why];
+  if (!p.ok) meta.push('sin noticias');
+  if (p.overload) meta.push('¡sobrecarga!');
+  if (p.want != null && p.want !== p.on) meta.push(`va a ${p.want ? 'encender' : 'apagar'}`);
+  if (p.age != null) meta.push(age(p.age));
+  if (p.rssi != null) meta.push(`${p.rssi} dBm`);
+
+  const stats = [];
+  if (p.v != null) stats.push({ k: 'Voltaje', v: `${Number(p.v).toFixed(1)} V` });
+  if (p.ma != null) stats.push({ k: 'Corriente', v: `${(p.ma / 1000).toFixed(2)} A` });
+  if (p.w != null) stats.push({ k: 'Potencia', v: `${Number(p.w).toFixed(1)} W` });
+
+  const right = el('div', { className: 'row' });
+  if (p.id > 0) {
+    const readB = el('button', { className: 'btn btn-sm', textContent: 'Leer' });
+    readB.onclick = async () => {
+      if (await send(cmd.scanSlaves(), 'Leyendo esclavos (4 s)…')) setTimeout(() => { if (client) refresh(); }, 4500);
+    };
+    right.append(readB);
+  }
+  right.append(sw);
+
+  const head = el('div', { className: 'between' },
+    el('div', { className: 'grow' },
+      el('div', { className: 'row', style: 'gap:6px' },
+        el('strong', { textContent: p.name || `Enchufe ${p.id}` }),
+        statusBadge,
+        p.man ? el('span', { className: 'badge', textContent: 'Manual' }) : null),
+      el('div', { className: 'muted', style: 'margin-top:3px', textContent: meta.join(' · ') })),
+    right);
+
+  const card = el('div', { className: 'card' }, head);
+  if (stats.length) {
+    const grid = el('div', { className: 'stats-3 num', style: stats.length === 1 ? 'grid-template-columns:1fr' : '' });
+    for (const st of stats) {
+      grid.append(el('div', { className: 'stat-tile' },
+        el('div', { className: 'sv', textContent: st.v }),
+        el('div', { className: 'sk', textContent: st.k })));
+    }
+    card.append(grid);
+  }
+  return card;
+}
+
+// ── Rules ──
 function renderRules(m) {
   rulesMsg = m;
   $('jbdS').value = m.jbdS;
@@ -247,42 +839,97 @@ function renderRules(m) {
   const names = new Map((last?.plugs || []).map((p) => [p.id, p.name]));
   const ids = [...new Set([0, ...(last?.plugs || []).map((p) => p.id)])];
   $('rules').replaceChildren(...ids.map((id) => {
-    const r = m.rules.find((x) => x.plug === id) || { plug: id, enabled: false, src: 'jbd', off: 20, on: 40, stale: 'hold' };
-    const en = el('input', { type: 'checkbox', checked: r.enabled });
-    const src = el('select'); for (const k in SRC) src.append(el('option', { value: k, textContent: SRC[k], selected: r.src === k }));
+    const r = m.rules.find((x) => x.plug === id) || { plug: id, enabled: false, src: 'eco', off: 20, on: 40, stale: 'hold' };
+    let enabled = !!r.enabled;
+    const sw = el('button', { className: 'sw emerald', role: 'switch' });
+    sw.setAttribute('aria-checked', enabled ? 'true' : 'false');
+    sw.onclick = () => { enabled = !enabled; sw.setAttribute('aria-checked', enabled ? 'true' : 'false'); rulesDirty = true; };
+
+    const src = el('select');
+    for (const k in SRC) src.append(el('option', { value: k, textContent: SRC[k], selected: r.src === k }));
     const off = el('input', { type: 'number', min: 0, max: 95, value: r.off });
     const on = el('input', { type: 'number', min: 0, max: 100, value: r.on });
     const stale = el('select');
-    stale.append(el('option', { value: 'hold', textContent: 'mantener', selected: r.stale === 'hold' }),
-                 el('option', { value: 'off', textContent: 'apagar', selected: r.stale === 'off' }));
-    const save = el('button', { textContent: 'Guardar' });
-    for (const i of [en, src, off, on, stale]) i.oninput = () => (rulesDirty = true);
-    save.onclick = async () => {
-      const rule = { plug: id, enabled: en.checked, src: src.value, off: Number(off.value), on: Number(on.value), stale: stale.value };
-      const problem = ruleProblem(rule);
-      if (problem) return toast(problem);
-      if (await send(cmd.rule(rule), 'Regla guardada')) { rulesDirty = false; send(cmd.getRules()); }
+    stale.append(el('option', { value: 'hold', textContent: 'Mantener', selected: r.stale === 'hold' }),
+                 el('option', { value: 'off', textContent: 'Apagar', selected: r.stale === 'off' }));
+
+    const bar = el('div', { className: 'hyst-bar' });
+    const updateBar = () => {
+      const a = Math.max(0, Math.min(95, Number(off.value) || 0));
+      const b = Math.max(a, Math.min(100, Number(on.value) || 0));
+      bar.innerHTML = `<div class="hyst-off" style="width:${a}%"></div><div class="hyst-band" style="width:${b - a}%"></div><div class="hyst-on" style="width:${100 - b}%"></div>`;
     };
+    updateBar();
+    for (const i of [src, off, on, stale]) i.addEventListener('input', () => { rulesDirty = true; updateBar(); });
+
+    const save = el('button', { className: 'btn btn-sm btn-primary', textContent: 'Guardar regla' });
+    save.onclick = async () => {
+      const v = { plug: id, enabled, src: src.value, off: Number(off.value), on: Number(on.value), stale: stale.value };
+      const problem = ruleProblem(v);
+      if (problem) return toast(problem);
+      if (await send(cmd.rule(v), 'Regla guardada')) { rulesDirty = false; send(cmd.getRules()); }
+    };
+
     return el('div', { className: 'card' },
-      el('div', { className: 'row' }, el('strong', { className: 'grow', textContent: names.get(id) || `Enchufe ${id}` }),
-        el('label', {}, en, 'Activa')),
-      el('div', { className: 'row', style: 'margin-top:8px' },
-        el('label', {}, 'Batería', src), el('label', {}, 'Apagar <', off, '%'), el('label', {}, 'Encender >', on, '%'),
-        el('label', {}, 'Sin datos', stale), save));
+      el('div', { className: 'between' },
+        el('strong', { textContent: names.get(id) || (id === 0 ? 'Maestro' : `Enchufe ${id}`) }),
+        sw),
+      bar,
+      el('div', { className: 'row', style: 'margin-top:10px;gap:8px' },
+        el('label', { className: 'muted' }, 'Batería ', src),
+        el('label', { className: 'muted' }, 'Apagar < ', off, ' %'),
+        el('label', { className: 'muted' }, 'Encender > ', on, ' %'),
+        el('label', { className: 'muted' }, 'Sin datos ', stale)),
+      el('div', { style: 'margin-top:10px;text-align:right' }, save));
   }));
 }
 
-// ── esclavos ──
+// ── Slaves discovery & manual slots ──
+function renderFound(m) {
+  const box = $('foundSlaves');
+  const devs = [...(m?.devices || [])].sort((a, b) => (b.rssi || -100) - (a.rssi || -100));
+  if (!devs.length) {
+    box.textContent = 'No se detectó ningún SwitchBot Plug Mini de fábrica todavía. Enchúfalo cerca y vuelve a pulsar «Buscar».';
+    return;
+  }
+  const used = new Set((last?.plugs || []).map((p) => p.id));
+  const freeSlot = [1, 2, 3, 4].find((id) => !used.has(id));
+  box.replaceChildren(...devs.map((d) => {
+    const info = `${d.mac} · ${d.rssi ? d.rssi + ' dBm · ' : ''}${d.on ? 'Encendido' : 'Apagado'}`;
+    if (d.plug > 0) {
+      return el('div', { className: 'between', style: 'padding:8px 0;border-top:1px solid var(--border)' },
+        el('span', { className: 'muted num', textContent: info }),
+        el('span', { className: 'badge on', textContent: `Esclavo ${d.plug}` }));
+    }
+    const nameIn = el('input', { value: freeSlot ? `Esclavo ${freeSlot}` : '', placeholder: 'Nombre', size: 10 });
+    const add = el('button', { className: 'btn btn-sm btn-emerald', textContent: freeSlot ? `Agregar #${freeSlot}` : 'Lleno', disabled: !freeSlot });
+    add.onclick = async () => {
+      const slot = [1, 2, 3, 4].find((id) => !(last?.plugs || []).some((p) => p.id === id));
+      if (!slot) return toast('Las 4 ranuras están ocupadas');
+      const nm = nameIn.value.trim() || `Esclavo ${slot}`;
+      const problem = nameProblem(nm);
+      if (problem) return toast(problem);
+      if (await send(cmd.slave(slot, d.mac, nm), `${nm} enlazado`)) {
+        $('slaves').dataset.sig = '';
+        await refresh();
+        await send(cmd.found());
+      }
+    };
+    return el('div', { className: 'row', style: 'padding:8px 0;border-top:1px solid var(--border)' },
+      el('div', { className: 'grow muted num', textContent: info }), nameIn, add);
+  }));
+}
+
 function renderSlaves() {
   const byId = new Map((last?.plugs || []).map((p) => [p.id, p]));
-  if ($('slaves').dataset.sig === [...byId.keys()].join()) return; // no pisar lo que se está escribiendo
+  if ($('slaves').dataset.sig === [...byId.keys()].join()) return;
   $('slaves').dataset.sig = [...byId.keys()].join();
   $('slaves').replaceChildren(...[1, 2, 3, 4].map((id) => {
     const p = byId.get(id);
-    const mac = el('input', { placeholder: 'AA:BB:CC:DD:EE:FF', size: 17, autocapitalize: 'characters' });
-    const name = el('input', { placeholder: 'Nombre', value: p?.name || '', size: 12 });
-    const save = el('button', { textContent: p ? 'Cambiar' : 'Añadir' });
-    const del = el('button', { textContent: 'Quitar', disabled: !p });
+    const mac = el('input', { placeholder: 'AA:BB:CC:DD:EE:FF', size: 16, autocapitalize: 'characters' });
+    const name = el('input', { placeholder: 'Nombre', value: p?.name || '', size: 10 });
+    const save = el('button', { className: 'btn btn-sm', textContent: p ? 'Cambiar' : 'Añadir' });
+    const del = el('button', { className: 'btn btn-sm btn-danger', textContent: 'Quitar', disabled: !p });
     save.onclick = async () => {
       let m;
       try { m = normalizeMac(mac.value); } catch (e) { return toast(e.message); }
@@ -293,97 +940,72 @@ function renderSlaves() {
     del.onclick = async () => {
       if (await send(cmd.slaveRemove(id), 'Enchufe quitado')) { $('slaves').dataset.sig = ''; refresh(); }
     };
-    return el('div', { className: 'card' },
-      el('div', { className: 'muted', textContent: `Enchufe esclavo ${id}${p ? '' : ' · sin configurar'}` }),
+    return el('div', { style: 'padding:8px 0;border-top:1px solid var(--border)' },
+      el('div', { className: 'xs', textContent: `Ranura ${id}${p ? ` · ${p.name}` : ' · libre'}` }),
       el('div', { className: 'row', style: 'margin-top:6px' }, mac, name, save, del));
   }));
 }
 
-// ── descubrimiento de esclavos ──
-let lastFound = null;
-function renderFound(m) {
-  lastFound = m;
-  const box = $('foundSlaves');
-  const devs = [...(m?.devices || [])].sort((a, b) => (b.rssi || -100) - (a.rssi || -100));
-  if (!devs.length) {
-    box.textContent = 'No se detectó ningún SwitchBot Plug Mini de fábrica todavía. Enchúfalo cerca y vuelve a pulsar «Buscar enchufes».';
-    return;
-  }
-  const used = new Set((last?.plugs || []).map((p) => p.id));
-  const freeSlot = [1, 2, 3, 4].find((id) => !used.has(id));
-  box.replaceChildren(...devs.map((d) => {
-    const info = `${d.mac} · ${d.rssi ? d.rssi + ' dBm · ' : ''}${d.on ? 'Encendido' : 'Apagado'}`;
-    if (d.plug > 0) {
-      return el('div', { className: 'row', style: 'margin-top:6px' },
-        el('span', { textContent: `${info} (ya en Esclavo ${d.plug})` }));
-    }
-    const nameIn = el('input', { value: freeSlot ? `Esclavo ${freeSlot}` : '', placeholder: 'Nombre', size: 11 });
-    const add = el('button', { textContent: freeSlot ? `Agregar (#${freeSlot})` : 'Sin ranuras', disabled: !freeSlot });
-    add.onclick = async () => {
-      const slot = [1, 2, 3, 4].find((id) => !(last?.plugs || []).some((p) => p.id === id));
-      if (!slot) return toast('Ya tienes los 4 esclavos ocupados');
-      const nm = nameIn.value.trim() || `Esclavo ${slot}`;
-      const problem = nameProblem(nm);
-      if (problem) return toast(problem);
-      if (await send(cmd.slave(slot, d.mac, nm), `Enchufe ${nm} enlazado`)) {
-        $('slaves').dataset.sig = '';
-        await refresh();
-        await send(cmd.found());
-      }
-    };
-    return el('div', { className: 'row', style: 'margin-top:6px' }, el('span', { textContent: info }), nameIn, add);
-  }));
-}
+// ── Actions ──
+$('swAc').onclick = () => {
+  const cur = !!last?.eco?.ac;
+  send(cmd.ac(!cur), `Alterna: ${!cur ? 'encender' : 'apagar'} (puede tardar)`);
+};
+$('swMasterQuick').onclick = () => {
+  const master = (last?.plugs || []).find((p) => p.id === 0);
+  if (master) send(cmd.plug(0, !master.on), `Maestro: ${!master.on ? 'encender' : 'apagar'} (manual)`);
+};
 
-// ── acciones ──
 const ACTIONS = {
+  readEco: () => send(cmd.read('eco'), 'Leyendo Delta 2…'),
   release15: () => send(cmd.release(15), 'Batería libre 15 min'),
   release0: () => send(cmd.release(0), 'Cancelado'),
-  acOn: () => send(cmd.ac(true), 'Alterna: encender (puede tardar)'),
-  acOff: () => send(cmd.ac(false), 'Alterna: apagar (puede tardar)'),
   wifi: () => send(cmd.wifi(10), 'Wi-Fi encendido 10 min'),
   scanSlaves: async () => {
     $('foundSlaves').textContent = 'Escaneando SwitchBot cercanos (4 s)…';
-    if (await send(cmd.scanSlaves(), 'Escaneando…')) {
-      setTimeout(() => { if (client) send(cmd.found()); }, 4500);
-    }
+    if (await send(cmd.scanSlaves(), 'Escaneando…')) setTimeout(() => { if (client) send(cmd.found()); }, 4500);
   },
   intervals: async () => {
     if (await send(cmd.interval('jbd', Number($('jbdS').value))) && await send(cmd.interval('eco', Number($('ecoS').value))))
       toast('Intervalos guardados');
   },
+  installPwa: async () => {
+    if (!deferredPrompt) return toast('Usa «Añadir a pantalla de inicio» en el menú del navegador');
+    deferredPrompt.prompt();
+    await deferredPrompt.userChoice;
+    deferredPrompt = null;
+  },
 };
 document.addEventListener('click', (e) => {
   const a = e.target.closest('[data-act]')?.dataset.act;
-  if (a) ACTIONS[a]();
+  if (a && ACTIONS[a]) ACTIONS[a]();
 });
 
-// ── conexión ──
-async function refresh() {
-  await send(cmd.get());
-}
+// ── Connection & Auto-Reconnect ──
+async function refresh() { await send(cmd.get()); }
 
 function connected(name) {
-  $('status').textContent = name;
+  setStatus(name, 'ok');
+  $('connectScreen').classList.add('hidden');
   $('app').classList.remove('hidden');
-  for (const b of ['btnBle', 'btnSim']) $(b).classList.add('hidden');
-  $('btnOff').classList.remove('hidden');
+  $('tabbar').classList.remove('hidden');
   client = new PanelClient(transport, { onState: renderState, onRules: renderRules, onFound: renderFound, onLog: log });
-  // El maestro empuja el estado cada 2 s mientras reciba algo en los últimos 30 s.
   keepalive = setInterval(refresh, 15000);
   refresh().then(() => send(cmd.getRules()));
 }
 
-function disconnected(why) {
+function disconnected(why, stayInApp = false) {
   clearInterval(keepalive);
   client?.disconnected();
   client = null;
   transport = null;
-  $('status').textContent = why || 'Desconectado';
-  $('btnOff').classList.add('hidden');
-  $('btnBle').classList.remove('hidden');
-  if (simAvailable) $('btnSim').classList.remove('hidden');
-  $('simBox').classList.add('hidden');
+  setStatus(why || 'Desconectado', stayInApp ? 'warn' : '');
+  if (!stayInApp) {
+    $('app').classList.add('hidden');
+    $('tabbar').classList.add('hidden');
+    $('connectScreen').classList.remove('hidden');
+    $('simBox').classList.add('hidden');
+  }
 }
 
 let device = null, manualOff = false, reconTimer = null, reconTries = 0;
@@ -392,7 +1014,6 @@ async function attachBle(dev) {
   const svc = await server.getPrimaryService(SERVICE);
   const tx = await svc.getCharacteristic(CHAR_STATE);
   const rx = await svc.getCharacteristic(CHAR_CMD);
-  // La primera vez, iOS pide aquí el código de 6 dígitos del maestro.
   await tx.startNotifications();
   tx.addEventListener('characteristicvaluechanged', (e) => {
     const v = e.target.value;
@@ -400,13 +1021,17 @@ async function attachBle(dev) {
   });
   transport = { write: (b) => rx.writeValueWithResponse(b) };
   reconTries = 0;
-  connected(`Conectado a ${dev.name || 'el maestro'}`);
+  connected('Conectado');
 }
+
 function scheduleReconnect() {
-  if (manualOff || !device || reconTries >= 6) return;
+  if (manualOff || !device || reconTries >= 8) {
+    disconnected('Desconectado', false);
+    return;
+  }
   const waitMs = Math.min(1500 * (reconTries + 1), 6000);
   reconTries++;
-  $('status').textContent = `Reconectando (${reconTries})…`;
+  setStatus(`Reconectando (${reconTries})…`, 'warn');
   clearTimeout(reconTimer);
   reconTimer = setTimeout(async () => {
     if (manualOff || !device) return;
@@ -414,36 +1039,36 @@ function scheduleReconnect() {
     catch (e) { log(`Reconexión ${reconTries}: ${e.message}`); scheduleReconnect(); }
   }, waitMs);
 }
+
 $('btnBle').onclick = async () => {
-  if (!navigator.bluetooth) return toast('Este navegador no tiene Bluetooth. En el iPhone usa Bluefy.');
+  if (!navigator.bluetooth) return toast('Este navegador no tiene Bluetooth. En iPhone usa Bluefy; en Android usa Chrome.');
   try {
     manualOff = false;
     clearTimeout(reconTimer);
-    $('status').textContent = 'Buscando…';
+    setStatus('Buscando…', 'blue');
     device = await navigator.bluetooth.requestDevice({ filters: [{ services: [SERVICE] }] });
     device.addEventListener('gattserverdisconnected', () => {
-      disconnected(manualOff ? 'Desconectado' : 'Se perdió la conexión');
-      if (!manualOff) scheduleReconnect();
+      if (manualOff) disconnected('Desconectado', false);
+      else { disconnected('Reconectando…', true); scheduleReconnect(); }
     });
     await attachBle(device);
   } catch (e) {
     log(`Bluetooth: ${e.name}: ${e.message}`);
-    $('status').textContent = e.name === 'NotFoundError' ? 'Desconectado' : 'No se pudo conectar';
+    setStatus('Desconectado', '');
     if (e.name !== 'NotFoundError') toast(e.message);
   }
 };
 
-// ── simulación (solo servida por tools/panel-sim.mjs) ──
+// ── Simulator support (tools/panel-sim.mjs) ──
 let simAvailable = false, events = null;
 const simSend = (text) => fetch('/sim/send', { method: 'POST', body: text });
 $('btnSim').onclick = () => {
   events = new EventSource('/sim/events');
   events.onmessage = (e) => client?.receive(e.data + '\n');
-  events.onerror = () => { events.close(); disconnected('Simulador parado'); };
-  // Igual que con BLE (notificaciones antes de escribir): sin el canal abierto se perdería la respuesta.
+  events.onerror = () => { events.close(); disconnected('Simulador parado', false); };
   events.onopen = () => {
     transport = { write: (b) => simSend(b) };
-    connected('Simulación (núcleo real)');
+    connected('Simulación');
     $('simBox').classList.remove('hidden');
   };
 };
@@ -451,26 +1076,16 @@ $('btnOff').onclick = () => {
   manualOff = true;
   clearTimeout(reconTimer);
   if (device?.gatt.connected) device.gatt.disconnect();
-  events?.close();
-  disconnected();
+  if (events) { events.close(); events = null; }
+  disconnected('Desconectado', false);
 };
-const slider = (id, fmt, line) => $(id).addEventListener('change', () => simSend(line($(id).value) + '\n'));
-for (const [id, out] of [['simJbd', 'simJbdV'], ['simEco', 'simEcoV'], ['simFail', 'simFailV']])
-  $(id).addEventListener('input', () => ($(out).textContent = `${$(id).value} %`));
-slider('simJbd', null, (v) => `#soc jbd ${v}`);
-slider('simEco', null, (v) => `#soc eco ${v}`);
-slider('simFail', null, (v) => `#fail ${v / 100}`);
-$('simPhoneJbd').onchange = (e) => simSend(`#phone jbd ${e.target.checked ? 1 : 0}\n`);
-$('simPhoneEco').onchange = (e) => simSend(`#phone eco ${e.target.checked ? 1 : 0}\n`);
-
-if (location.protocol.startsWith('http')) {
-  fetch('/sim/ping').then((r) => (r.ok ? r.text() : null)).then((t) => {
-    if (!t?.startsWith('speed')) return;
-    simAvailable = true;
-    $('simSpeed').textContent = `Reloj simulado x${t.split(' ')[1]}.`;
-    if (!client) $('btnSim').classList.remove('hidden');
-  }).catch(() => {});
+for (const [id, vId, kind] of [['simJbd', 'simJbdV', 'jbd'], ['simEco', 'simEcoV', 'eco']]) {
+  $(id).oninput = (e) => {
+    $(vId).textContent = `${e.target.value} %`;
+    fetch(`/sim/soc?bat=${kind}&v=${e.target.value}`, { method: 'POST' });
+  };
 }
+fetch('/sim/ping').then((r) => { if (r.ok) { simAvailable = true; $('btnSim').classList.remove('hidden'); } }).catch(() => {});
 </script>
 </body>
 </html>
