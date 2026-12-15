@@ -1,6 +1,6 @@
 // Guarda la página para poder abrirla sin conexión (donde el navegador lo permita).
-const CACHE = 'prueba-ble-v2';
-const FILES = ['./', './index.html', './sw.js'];
+const CACHE = 'prueba-ble-v3';
+const FILES = ['./', './index.html', './panel.html', './panel-proto.js', './sw.js'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)));
   self.skipWaiting();
