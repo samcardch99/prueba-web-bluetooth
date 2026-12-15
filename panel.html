@@ -386,25 +386,46 @@ function disconnected(why) {
   $('simBox').classList.add('hidden');
 }
 
-let device = null;
+let device = null, manualOff = false, reconTimer = null, reconTries = 0;
+async function attachBle(dev) {
+  const server = await dev.gatt.connect();
+  const svc = await server.getPrimaryService(SERVICE);
+  const tx = await svc.getCharacteristic(CHAR_STATE);
+  const rx = await svc.getCharacteristic(CHAR_CMD);
+  // La primera vez, iOS pide aquí el código de 6 dígitos del maestro.
+  await tx.startNotifications();
+  tx.addEventListener('characteristicvaluechanged', (e) => {
+    const v = e.target.value;
+    client?.receive(new Uint8Array(v.buffer, v.byteOffset, v.byteLength));
+  });
+  transport = { write: (b) => rx.writeValueWithResponse(b) };
+  reconTries = 0;
+  connected(`Conectado a ${dev.name || 'el maestro'}`);
+}
+function scheduleReconnect() {
+  if (manualOff || !device || reconTries >= 6) return;
+  const waitMs = Math.min(1500 * (reconTries + 1), 6000);
+  reconTries++;
+  $('status').textContent = `Reconectando (${reconTries})…`;
+  clearTimeout(reconTimer);
+  reconTimer = setTimeout(async () => {
+    if (manualOff || !device) return;
+    try { await attachBle(device); }
+    catch (e) { log(`Reconexión ${reconTries}: ${e.message}`); scheduleReconnect(); }
+  }, waitMs);
+}
 $('btnBle').onclick = async () => {
   if (!navigator.bluetooth) return toast('Este navegador no tiene Bluetooth. En el iPhone usa Bluefy.');
   try {
+    manualOff = false;
+    clearTimeout(reconTimer);
     $('status').textContent = 'Buscando…';
     device = await navigator.bluetooth.requestDevice({ filters: [{ services: [SERVICE] }] });
-    device.addEventListener('gattserverdisconnected', () => disconnected('Se perdió la conexión'));
-    const server = await device.gatt.connect();
-    const svc = await server.getPrimaryService(SERVICE);
-    const tx = await svc.getCharacteristic(CHAR_STATE);
-    const rx = await svc.getCharacteristic(CHAR_CMD);
-    // La primera vez, iOS pide aquí el código de 6 dígitos del maestro.
-    await tx.startNotifications();
-    tx.addEventListener('characteristicvaluechanged', (e) => {
-      const v = e.target.value;
-      client?.receive(new Uint8Array(v.buffer, v.byteOffset, v.byteLength));
+    device.addEventListener('gattserverdisconnected', () => {
+      disconnected(manualOff ? 'Desconectado' : 'Se perdió la conexión');
+      if (!manualOff) scheduleReconnect();
     });
-    transport = { write: (b) => rx.writeValueWithResponse(b) };
-    connected(`Conectado a ${device.name || 'el maestro'}`);
+    await attachBle(device);
   } catch (e) {
     log(`Bluetooth: ${e.name}: ${e.message}`);
     $('status').textContent = e.name === 'NotFoundError' ? 'Desconectado' : 'No se pudo conectar';
@@ -427,6 +448,8 @@ $('btnSim').onclick = () => {
   };
 };
 $('btnOff').onclick = () => {
+  manualOff = true;
+  clearTimeout(reconTimer);
   if (device?.gatt.connected) device.gatt.disconnect();
   events?.close();
   disconnected();
