@@ -443,6 +443,9 @@
         </div>
       </div>
 
+      <!-- Optional JBD Battery Card (shown when configured or valid) -->
+      <div id="jbdCard" class="card hidden" style="margin-top:12px"></div>
+
       <!-- Quick CA Card (like EcoFlow bottom card) -->
       <div class="card between" style="margin-top:12px">
         <div>
@@ -475,9 +478,6 @@
           <div class="stat-tile"><div class="sv" id="mWatt">—</div><div class="sk">Potencia</div></div>
         </div>
       </div>
-
-      <!-- Optional JBD Battery Card (shown only if enabled/valid) -->
-      <div id="jbdCard" class="card hidden"></div>
 
       <!-- System health strip -->
       <div class="card between" style="padding:10px 14px">
@@ -750,7 +750,15 @@ function renderState(s) {
   $('nodeDc').classList.toggle('active-out', !!(eco.usb || eco.dc));
   $('nodeDcState').textContent = (eco.usb || eco.dc) ? 'Activa' : 'Apagada';
 
-  updateOrb(eco.soc, eco);
+  const jbd = s.jbd || {};
+  if (eco.soc != null) {
+    updateOrb(eco.soc, eco);
+  } else if (jbd.on && jbd.soc != null) {
+    updateOrb(jbd.soc, { ok: jbd.ok, age: jbd.age, rem: 0 });
+    $('orbSub').textContent = jbd.type === 'wattcycle' ? 'WattCycle BMS' : 'JBD BMS';
+  } else {
+    updateOrb(null, eco);
+  }
 
   // CA switch & metadata
   const swAc = $('swAc');
@@ -773,11 +781,32 @@ function renderState(s) {
     $('swMasterQuick').setAttribute('aria-checked', master.on ? 'true' : 'false');
   }
 
-  // Optional JBD card
-  const jbd = s.jbd || {};
+  // Optional JBD card (with temp, cell min/max, and manual read button)
   if (jbd.on && jbd.soc != null) {
+    const label = jbd.type === 'wattcycle' ? 'WattCycle BMS' : 'Batería MUST (JBD)';
+    const extra = [];
+    if (jbd.temp != null) extra.push(`${Number(jbd.temp).toFixed(1)} °C`);
+    if (jbd.cmin != null && jbd.cmax != null) extra.push(`Celdas ${(jbd.cmin / 1000).toFixed(2)}–${(jbd.cmax / 1000).toFixed(2)} V`);
+    const metaText = [age(jbd.age), ...extra, jbd.mac].filter(Boolean).join(' · ');
     $('jbdCard').classList.remove('hidden');
-    $('jbdCard').innerHTML = `<div class="between"><div><strong>Batería ${jbd.type === 'wattcycle' ? 'WattCycle' : 'MUST (JBD)'}</strong><div class="muted">${age(jbd.age)}${jbd.mac ? ' · ' + jbd.mac : ''}</div></div><strong class="num" style="font-size:22px;color:var(--emerald-bright)">${Math.round(jbd.soc)} %</strong></div><div class="stats-3 num"><div class="stat-tile"><div class="sv">${Number(jbd.v).toFixed(1)} V</div><div class="sk">Tensión</div></div><div class="stat-tile"><div class="sv">${Number(jbd.a).toFixed(1)} A</div><div class="sk">Corriente</div></div><div class="stat-tile"><div class="sv">${Math.round(jbd.w)} W</div><div class="sk">Potencia</div></div></div>`;
+    $('jbdCard').replaceChildren(
+      el('div', { className: 'between' },
+        el('div', {},
+          el('strong', { textContent: label }),
+          el('div', { className: 'muted num', textContent: metaText })),
+        el('div', { className: 'row', style: 'gap:8px' },
+          el('strong', { className: 'num', style: 'font-size:22px;color:var(--emerald-bright)', textContent: `${Math.round(jbd.soc)} %` }),
+          el('button', { className: 'btn btn-sm', textContent: 'Leer', onclick: () => send(cmd.read('jbd'), 'Leyendo batería…') }))),
+      el('div', { className: 'stats-3 num' },
+        el('div', { className: 'stat-tile' },
+          el('div', { className: 'sv', textContent: `${Number(jbd.v).toFixed(1)} V` }),
+          el('div', { className: 'sk', textContent: 'Tensión' })),
+        el('div', { className: 'stat-tile' },
+          el('div', { className: 'sv', textContent: `${Number(jbd.a).toFixed(1)} A` }),
+          el('div', { className: 'sk', textContent: 'Corriente' })),
+        el('div', { className: 'stat-tile' },
+          el('div', { className: 'sv', textContent: `${Math.round(jbd.w)} W` }),
+          el('div', { className: 'sk', textContent: 'Potencia' }))));
   } else if (jbd.on && jbd.mac) {
     $('jbdCard').classList.remove('hidden');
     const stText = jbd.fails > 0 ? `Sin respuesta (${jbd.fails} fallo${jbd.fails === 1 ? '' : 's'})` : 'Conectando…';
