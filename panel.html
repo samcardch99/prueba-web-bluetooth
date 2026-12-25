@@ -777,7 +777,16 @@ function renderState(s) {
   const jbd = s.jbd || {};
   if (jbd.on && jbd.soc != null) {
     $('jbdCard').classList.remove('hidden');
-    $('jbdCard').innerHTML = `<div class="between"><div><strong>Batería MUST (JBD)</strong><div class="muted">${age(jbd.age)}</div></div><strong class="num" style="font-size:22px;color:var(--emerald-bright)">${Math.round(jbd.soc)} %</strong></div><div class="stats-3 num"><div class="stat-tile"><div class="sv">${Number(jbd.v).toFixed(1)} V</div><div class="sk">Tensión</div></div><div class="stat-tile"><div class="sv">${Number(jbd.a).toFixed(1)} A</div><div class="sk">Corriente</div></div><div class="stat-tile"><div class="sv">${Math.round(jbd.w)} W</div><div class="sk">Potencia</div></div></div>`;
+    $('jbdCard').innerHTML = `<div class="between"><div><strong>Batería ${jbd.type === 'wattcycle' ? 'WattCycle' : 'MUST (JBD)'}</strong><div class="muted">${age(jbd.age)}${jbd.mac ? ' · ' + jbd.mac : ''}</div></div><strong class="num" style="font-size:22px;color:var(--emerald-bright)">${Math.round(jbd.soc)} %</strong></div><div class="stats-3 num"><div class="stat-tile"><div class="sv">${Number(jbd.v).toFixed(1)} V</div><div class="sk">Tensión</div></div><div class="stat-tile"><div class="sv">${Number(jbd.a).toFixed(1)} A</div><div class="sk">Corriente</div></div><div class="stat-tile"><div class="sv">${Math.round(jbd.w)} W</div><div class="sk">Potencia</div></div></div>`;
+  } else if (jbd.on && jbd.mac) {
+    $('jbdCard').classList.remove('hidden');
+    const stText = jbd.fails > 0 ? `Sin respuesta (${jbd.fails} fallo${jbd.fails === 1 ? '' : 's'})` : 'Conectando…';
+    $('jbdCard').replaceChildren(
+      el('div', { className: 'between' },
+        el('div', {},
+          el('strong', { textContent: `Batería ${jbd.type === 'wattcycle' ? 'WattCycle' : 'MUST (JBD)'}` }),
+          el('div', { className: 'muted num', textContent: `${stText} · ${jbd.mac}` })),
+        el('button', { className: 'btn btn-sm', textContent: 'Leer ya', onclick: () => send(cmd.read('jbd'), 'Leyendo batería…') })));
   } else {
     $('jbdCard').classList.add('hidden');
   }

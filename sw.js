@@ -1,5 +1,5 @@
 // PWA offline-first: precache completo para funcionar sin internet en Android (Chrome) y iOS (Bluefy).
-const CACHE = 'delta2-puente-pwa-v2';
+const CACHE = 'delta2-puente-pwa-v3';
 const FILES = [
   './',
   './index.html',
