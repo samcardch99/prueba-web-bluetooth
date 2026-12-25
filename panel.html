@@ -490,6 +490,20 @@
 
     <!-- TAB 2: ENCHUFES -->
     <section id="view-plugs" class="view">
+      <div class="card">
+        <div class="between" style="margin-bottom:8px">
+          <div>
+            <div style="font-weight:600;display:flex;align-items:center;gap:6px">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--accent)"><rect x="2" y="7" width="16" height="10" rx="2"/><line x1="22" y1="11" x2="22" y2="13"/></svg>
+              Inicio rápido · Batería (BMS)
+            </div>
+            <div class="xs">Escanea candidatos mapeados (JBD/MUST, WattCycle), confirma y se conecta</div>
+          </div>
+          <button class="btn btn-sm btn-emerald" id="btnScanBms" data-act="scanBms">Buscar (4 s)</button>
+        </div>
+        <div id="foundBms" class="muted">Pulsa «Buscar» para encontrar baterías BMS cercanas y confirmar cuál conectar.</div>
+      </div>
+
       <div id="plugs"></div>
 
       <div class="card">
@@ -884,6 +898,39 @@ function renderRules(m) {
   }));
 }
 
+// ── BMS quick-start discovery ──
+function renderFoundBms(m) {
+  const box = $('foundBms');
+  const devs = [...(m?.devices || [])].sort((a, b) => (b.rssi || -100) - (a.rssi || -100));
+  if (!devs.length) {
+    box.textContent = 'No se detectó ningún candidato BMS todavía. Acércate a la batería (con la app Xiaoxiang cerrada) y vuelve a pulsar «Buscar».';
+    return;
+  }
+  box.replaceChildren(...devs.map((d) => {
+    const title = `${d.name || d.label || d.type} · ${d.label || d.type}`;
+    const info = `${d.mac}${d.rssi ? ' · ' + d.rssi + ' dBm' : ''} · ${d.match === 'uuid+name' ? 'UUID+nombre' : d.match === 'uuid' ? 'UUID' : 'nombre'}`;
+    if (d.selected) {
+      return el('div', { className: 'between', style: 'padding:8px 0;border-top:1px solid var(--border)' },
+        el('div', { className: 'grow' },
+          el('div', { style: 'font-weight:600;font-size:13px', textContent: title }),
+          el('div', { className: 'xs num', textContent: info })),
+        el('span', { className: 'badge on', textContent: 'Seleccionada' }));
+    }
+    const confirm = el('button', { className: 'btn btn-sm btn-emerald', textContent: 'Confirmar' });
+    confirm.onclick = async () => {
+      if (await send(cmd.bms(d.type, d.mac), `Conectando a ${d.name || d.mac}…`)) {
+        await refresh();
+        await send(cmd.foundBms());
+      }
+    };
+    return el('div', { className: 'row', style: 'padding:8px 0;border-top:1px solid var(--border)' },
+      el('div', { className: 'grow' },
+        el('div', { style: 'font-weight:600;font-size:13px', textContent: title }),
+        el('div', { className: 'xs num', textContent: info })),
+      confirm);
+  }));
+}
+
 // ── Slaves discovery & manual slots ──
 function renderFound(m) {
   const box = $('foundSlaves');
@@ -961,6 +1008,10 @@ const ACTIONS = {
   release15: () => send(cmd.release(15), 'Batería libre 15 min'),
   release0: () => send(cmd.release(0), 'Cancelado'),
   wifi: () => send(cmd.wifi(10), 'Wi-Fi encendido 10 min'),
+  scanBms: async () => {
+    $('foundBms').textContent = 'Escaneando baterías BMS cercanas (4 s)…';
+    if (await send(cmd.scanBms(), 'Escaneando BMS…')) setTimeout(() => { if (client) send(cmd.foundBms()); }, 4500);
+  },
   scanSlaves: async () => {
     $('foundSlaves').textContent = 'Escaneando SwitchBot cercanos (4 s)…';
     if (await send(cmd.scanSlaves(), 'Escaneando…')) setTimeout(() => { if (client) send(cmd.found()); }, 4500);
@@ -989,7 +1040,7 @@ function connected(name) {
   $('connectScreen').classList.add('hidden');
   $('app').classList.remove('hidden');
   $('tabbar').classList.remove('hidden');
-  client = new PanelClient(transport, { onState: renderState, onRules: renderRules, onFound: renderFound, onLog: log });
+  client = new PanelClient(transport, { onState: renderState, onRules: renderRules, onFound: renderFound, onFoundBms: renderFoundBms, onLog: log });
   keepalive = setInterval(refresh, 15000);
   refresh().then(() => send(cmd.getRules()));
 }

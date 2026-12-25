@@ -48,6 +48,9 @@ export const cmd = {
   slaveRemove: (plug) => ({ cmd: 'slave', plug, mac: null }),
   scanSlaves: () => ({ cmd: 'scan_slaves' }),
   found: () => ({ cmd: 'found' }),
+  scanBms: () => ({ cmd: 'scan_bms' }),
+  foundBms: () => ({ cmd: 'found_bms' }),
+  bms: (type, mac) => (mac === undefined ? { cmd: 'bms', type } : { cmd: 'bms', type, mac: mac === null ? null : normalizeMac(mac) }),
 };
 
 export function normalizeMac(s) {
@@ -106,7 +109,7 @@ export class LineAssembler {
 
 // Cliente independiente del transporte. `transport.write(Uint8Array)` envía un trozo.
 export class PanelClient {
-  constructor(transport, { onState, onRules, onFound, onLog, timeoutMs = ACK_TIMEOUT_MS, chunk = WRITE_CHUNK } = {}) {
+  constructor(transport, { onState, onRules, onFound, onFoundBms, onLog, timeoutMs = ACK_TIMEOUT_MS, chunk = WRITE_CHUNK } = {}) {
     this.t = transport;
     this.chunk = chunk;
     this.nextId = 1;
@@ -114,6 +117,7 @@ export class PanelClient {
     this.onState = onState || (() => {});
     this.onRules = onRules || (() => {});
     this.onFound = onFound || (() => {});
+    this.onFoundBms = onFoundBms || (() => {});
     this.onLog = onLog || (() => {});
     this.timeoutMs = timeoutMs;
     this.lines = new LineAssembler((l) => this.handleLine(l));
@@ -135,6 +139,7 @@ export class PanelClient {
     if (m.t === 'state') this.onState(m);
     else if (m.t === 'rules') this.onRules(m);
     else if (m.t === 'found') this.onFound(m);
+    else if (m.t === 'foundBms') this.onFoundBms(m);
     else if (m.t === 'ack') {
       const p = this.pending.get(m.id);
       if (!p) return;
